@@ -1,4 +1,4 @@
-# ADR-006 — Reservation-expiry scheduler
+# ADR-009 — Reservation-expiry scheduler
 
 - **Status:** Accepted
 - **Date:** 2026-11-17
