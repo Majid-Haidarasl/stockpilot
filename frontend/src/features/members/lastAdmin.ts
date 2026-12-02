@@ -9,7 +9,9 @@ export function isLastAdminDemotion(
   if (nextRole === "admin") return false;
   const target = members.find((m) => m.id === memberId);
   if (!target || target.role !== "admin") return false;
-  const adminCount = members.filter((m) => m.role === "admin").length;
+  const adminCount = members.filter(
+    (m) => m.role === "admin" && m.is_active !== false,
+  ).length;
   return adminCount <= 1;
 }
 

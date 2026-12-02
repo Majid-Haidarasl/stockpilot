@@ -153,6 +153,9 @@ def cmd_seed_load(
                     phone=None,
                     email=f"customer@{slug}.test",
                     notes="seed-load",
+                    address_line=f"Load Ave {slug}",
+                    city="تهران",
+                    postal_code="1000000000",
                 )
             customer_id = UUID(str(customer["id"]))
 

@@ -185,10 +185,56 @@ def test_dashboard_returns_counts_shipped_total_and_low_stock() -> None:
     body = response.json()
     assert body["order_counts_by_status"]["DRAFT"] >= 1
     assert body["order_counts_by_status"]["SHIPPED"] >= 1
+    assert set(body["order_counts_by_status"]) == {
+        "DRAFT",
+        "RESERVED",
+        "CONFIRMED",
+        "SHIPPED",
+        "CANCELLED",
+        "EXPIRED",
+    }
+    assert body["order_count"] == sum(body["order_counts_by_status"].values())
     assert body["shipped_total"]["currency"] == "IRR"
     assert body["shipped_total"]["amount"] == "10000"
+    assert "previous" in body
+    assert "order_count" in body["previous"]
+    assert "shipped_total" in body["previous"]
+    assert isinstance(body["orders_over_time"], list)
+    assert isinstance(body["recent_orders"], list)
+    assert len(body["recent_orders"]) >= 1
+    assert "order_number" in body["recent_orders"][0]
+    assert "customer_name" in body["recent_orders"][0]
     assert any(item["available"] == 3 for item in body["low_stock"])
     assert all(item["available"] <= item["stock_warning_threshold"] for item in body["low_stock"])
+
+
+def test_dashboard_empty_range_zeros_and_midnight_boundary() -> None:
+    tenant_id, user_id, product_id, customer_id, _sku = _seed(with_stock=False)
+    # Tehran midnight: 2024-03-20 00:00+03:30 = 2024-03-19T20:30:00Z
+    day_start = datetime(2024, 3, 19, 20, 30, tzinfo=UTC)
+    day_end = datetime(2024, 3, 20, 20, 29, 59, 999000, tzinfo=UTC)
+    before = day_start - timedelta(hours=1)
+
+    _insert_shipped(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        product_id=product_id,
+        customer_id=customer_id,
+        quantity=1,
+        shipped_at=before,
+    )
+
+    client = _client(_actor(user_id, tenant_id))
+    empty = client.get(
+        f"/api/v1/tenants/{tenant_id}/dashboard",
+        params={"from": day_start.isoformat(), "to": day_end.isoformat()},
+    )
+    assert empty.status_code == 200
+    body = empty.json()
+    assert body["order_count"] == 0
+    assert body["shipped_total"]["amount"] == "0"
+    assert body["recent_orders"] == []
+    assert all(v == 0 for v in body["order_counts_by_status"].values())
 
 
 def test_dashboard_rejects_from_after_to() -> None:

@@ -370,6 +370,9 @@ def cmd_seed_e2e(environment: str) -> None:
                     phone=None,
                     email=f"e2e-customer@{slug}.test",
                     notes="seed-e2e",
+                    address_line="خیابان آزادی، پلاک ۱۲",
+                    city="تهران",
+                    postal_code="1435678901",
                 )
 
             # Keep sellable stock topped up so repeated e2e runs do not starve reserves.

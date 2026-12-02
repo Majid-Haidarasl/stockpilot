@@ -22,6 +22,9 @@ const customer: Customer = {
   phone: "09120000000",
   email: null,
   notes: null,
+  address_line: "خیابان ۱",
+  city: "تهران",
+  postal_code: "1234567890",
   version: 1,
 };
 

@@ -13,6 +13,7 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
       styleOverrides: {
         ":root": {
           "--sp-focus-ring": mode === "light" ? "#0369A1" : "#38BDF8",
+          "--sp-link": mode === "light" ? "#0369A1" : "#38BDF8",
           "--sp-chrome": surfaces.chrome,
           "--sp-border-subtle": surfaces.borderSubtle,
           "--sp-nav-active-tint": surfaces.navActiveTint,
@@ -33,6 +34,26 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
           transition: prefersReducedMotion()
             ? "none"
             : `background-color ${MOTION.durationMs}ms ${MOTION.easing}`,
+        },
+        a: {
+          color: "var(--sp-link)",
+          textDecorationColor: "color-mix(in srgb, var(--sp-link) 40%, transparent)",
+          textUnderlineOffset: "0.15em",
+          "&:hover": {
+            textDecorationColor: "var(--sp-link)",
+          },
+        },
+      },
+    },
+    MuiLink: {
+      defaultProps: {
+        underline: "hover",
+      },
+      styleOverrides: {
+        root: {
+          color: "primary.main",
+          textDecorationColor: "color-mix(in srgb, currentColor 40%, transparent)",
+          textUnderlineOffset: "0.15em",
         },
       },
     },

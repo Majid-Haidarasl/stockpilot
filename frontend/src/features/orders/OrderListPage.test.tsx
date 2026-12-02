@@ -44,7 +44,20 @@ describe("OrderListPage", () => {
       const p = typeof path === "string" ? path : "";
       if (p.includes("/me")) return Promise.resolve(meResponse);
       if (p.includes("/customers")) {
-        return Promise.resolve([{ id: "c1", tenant_id: "ten-1", name: "مشتری تست", phone: null, email: null, notes: null, version: 1 }]);
+        return Promise.resolve([
+          {
+            id: "c1",
+            tenant_id: "ten-1",
+            name: "مشتری تست",
+            phone: null,
+            email: null,
+            notes: null,
+            address_line: null,
+            city: null,
+            postal_code: null,
+            version: 1,
+          },
+        ]);
       }
       if (p.includes("/orders")) {
         return Promise.resolve([
@@ -52,6 +65,7 @@ describe("OrderListPage", () => {
             id: orderId,
             tenant_id: "ten-1",
             customer_id: "c1",
+            order_number: 42,
             status: "RESERVED",
             version: 1,
             created_at: "2024-03-20T12:00:00.000Z",
@@ -75,7 +89,7 @@ describe("OrderListPage", () => {
     );
 
     expect(await screen.findByLabelText("وضعیت: رزروشده")).toBeInTheDocument();
-    const link = await screen.findByRole("link", { name: /abcdef12/i });
+    const link = await screen.findByRole("link", { name: /#۴۲/ });
     expect(link).toHaveAttribute("href", `/t/ten-1/orders/${orderId}`);
   });
 });

@@ -14,6 +14,7 @@ import { ProductThumb } from "../../shared/media/ProductThumb";
 import { formatRial, toPersianDigits } from "../../shared/money";
 import { statusFromQueryError } from "../../shared/pageStatus";
 import { queryKeys } from "../../shared/query/keys";
+import { formatOrderNumber } from "../../shared/orderNumber";
 import { formatTehranDateTime } from "../../shared/tehranDisplay";
 import { getTenant } from "../../shared/tenant";
 import {
@@ -178,8 +179,8 @@ export function OrderDetailPage() {
             justifyContent="space-between"
           >
             <OrderStatusBadge status={order.status} />
-            <Typography variant="body2" color="text.secondary" dir="ltr">
-              {order.id}
+            <Typography variant="h6" component="p" sx={{ fontWeight: 700, m: 0 }}>
+              {formatOrderNumber(order.order_number)}
             </Typography>
           </Stack>
           <Typography>مشتری: {customerName}</Typography>

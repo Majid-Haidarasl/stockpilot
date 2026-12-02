@@ -236,7 +236,8 @@ export interface paths {
         /** List Members */
         get: operations["list_members_api_v1_tenants__tenant_id__members_get"];
         put?: never;
-        post?: never;
+        /** Create Member */
+        post: operations["create_member_api_v1_tenants__tenant_id__members_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -258,6 +259,23 @@ export interface paths {
         head?: never;
         /** Patch Member */
         patch: operations["patch_member_api_v1_tenants__tenant_id__members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/tenants/{tenant_id}/members/{member_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Member Password */
+        post: operations["reset_member_password_api_v1_tenants__tenant_id__members__member_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/tenants/{tenant_id}/notifications": {
@@ -583,6 +601,10 @@ export interface components {
         };
         /** CreateCustomerBody */
         CreateCustomerBody: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
             /** Email */
             email?: string | null;
             /** Name */
@@ -591,6 +613,22 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
+        };
+        /** CreateMemberBody */
+        CreateMemberBody: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /** Initial Password */
+            initial_password: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "admin" | "sales" | "warehouse" | "viewer";
         };
         /** CreateOrderBody */
         CreateOrderBody: {
@@ -626,6 +664,10 @@ export interface components {
         };
         /** CustomerOut */
         CustomerOut: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
             /** Email */
             email?: string | null;
             /** Id */
@@ -636,6 +678,8 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
             /** Tenant Id */
             tenant_id: string;
             /** Version */
@@ -650,13 +694,18 @@ export interface components {
         DashboardOut: {
             /** Low Stock */
             low_stock: components["schemas"]["LowStockItemOut"][];
+            /** Order Count */
+            order_count: number;
             /**
              * Order Counts By Status
-             * @description Counts for each order status in the tenant
+             * @description Counts for each order status in the selected created_at range
              */
             order_counts_by_status: {
                 [key: string]: number;
             };
+            /** Orders Over Time */
+            orders_over_time: components["schemas"]["OrdersOverTimePointOut"][];
+            previous: components["schemas"]["PreviousPeriodOut"];
             /**
              * Range From
              * Format: date-time
@@ -667,7 +716,26 @@ export interface components {
              * Format: date-time
              */
             range_to: string;
+            /** Recent Orders */
+            recent_orders: components["schemas"]["DashboardRecentOrderOut"][];
             shipped_total: components["schemas"]["MoneyOut"];
+        };
+        /** DashboardRecentOrderOut */
+        DashboardRecentOrderOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Customer Name */
+            customer_name: string;
+            /** Id */
+            id: string;
+            /** Order Number */
+            order_number: number;
+            /** Status */
+            status: string;
+            total: components["schemas"]["MoneyOut"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -795,6 +863,8 @@ export interface components {
             expires_at?: string | null;
             /** Id */
             id: string;
+            /** Order Number */
+            order_number: number;
             /** Status */
             status: string;
             /** Tenant Id */
@@ -814,6 +884,8 @@ export interface components {
             id: string;
             /** Lines */
             lines: components["schemas"]["OrderLineOut"][];
+            /** Order Number */
+            order_number: number;
             /** Reserved At */
             reserved_at?: string | null;
             /** Status */
@@ -847,8 +919,22 @@ export interface components {
             /** To Status */
             to_status?: string | null;
         };
+        /** OrdersOverTimePointOut */
+        OrdersOverTimePointOut: {
+            /** Count */
+            count: number;
+            /**
+             * Day
+             * @description Gregorian YYYY-MM-DD in Asia/Tehran
+             */
+            day: string;
+        };
         /** PatchCustomerBody */
         PatchCustomerBody: {
+            /** Address Line */
+            address_line?: string | null;
+            /** City */
+            city?: string | null;
             /** Email */
             email?: string | null;
             /** Expected Version */
@@ -859,16 +945,17 @@ export interface components {
             notes?: string | null;
             /** Phone */
             phone?: string | null;
+            /** Postal Code */
+            postal_code?: string | null;
         };
         /** PatchMemberBody */
         PatchMemberBody: {
             /** Expected Version */
             expected_version?: number | null;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "admin" | "sales" | "warehouse" | "viewer";
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Role */
+            role?: ("admin" | "sales" | "warehouse" | "viewer") | null;
         };
         /** PatchOrderBody */
         PatchOrderBody: {
@@ -891,6 +978,12 @@ export interface components {
             title?: string | null;
             /** Unit Price Rial */
             unit_price_rial?: string | null;
+        };
+        /** PreviousPeriodOut */
+        PreviousPeriodOut: {
+            /** Order Count */
+            order_count: number;
+            shipped_total: components["schemas"]["MoneyOut"];
         };
         /** ProductImageOut */
         ProductImageOut: {
@@ -957,6 +1050,11 @@ export interface components {
         ReorderBody: {
             /** Image Ids */
             image_ids: string[];
+        };
+        /** ResetMemberPasswordBody */
+        ResetMemberPasswordBody: {
+            /** New Password */
+            new_password: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1479,10 +1577,51 @@ export interface operations {
             };
         };
     };
+    create_member_api_v1_tenants__tenant_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMemberBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    } | unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_member_api_v1_tenants__tenant_id__members__member_id__patch: {
         parameters: {
             query?: never;
             header?: {
+                "Idempotency-Key"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -1494,6 +1633,47 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchMemberBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    } | unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_member_password_api_v1_tenants__tenant_id__members__member_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                tenant_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetMemberPasswordBody"];
             };
         };
         responses: {

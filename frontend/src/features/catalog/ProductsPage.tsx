@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 import { apiFetch, mapApiError, type Product } from "../../shared/api";
 import { ProductThumb } from "../../shared/media/ProductThumb";
 import { formatRial, toPersianDigits } from "../../shared/money";
+import { MoneyInput } from "../../shared/money/MoneyInput";
 import { statusFromQueryError } from "../../shared/pageStatus";
 import { queryKeys } from "../../shared/query/keys";
 import {
@@ -201,12 +202,12 @@ export function ProductsPage() {
             required
           />
           <TextField label="عنوان" value={title} onChange={(e) => setTitle(e.target.value)} required />
-          <TextField
+          <MoneyInput
             label="قیمت (ریال)"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onValueChange={setPrice}
             required
-            helperText="عدد صحیح به‌صورت رشته؛ بدون اعشار"
+            helperText="عدد صحیح ریال؛ جداکننده هزارگان هنگام ورود نمایش داده می‌شود"
           />
           <Button type="submit" variant="contained" disabled={createMutation.isPending}>
             ذخیره

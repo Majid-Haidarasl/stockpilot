@@ -18,6 +18,8 @@ gitleaks-report.json
 !**/infra/**/*.example.crt
 secrets/
 **/secrets/
+.secrets/
+**/.secrets/**
 *.secret
 credentials.json
 service-account*.json

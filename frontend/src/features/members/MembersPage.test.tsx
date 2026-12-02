@@ -69,6 +69,7 @@ describe("MembersPage", () => {
           id: "m1",
           user_id: "u-admin",
           role: "admin",
+          is_active: true,
           display_name: "مدیر یک",
           email: "admin@x.com",
         },
@@ -76,6 +77,7 @@ describe("MembersPage", () => {
           id: "m2",
           user_id: "u2",
           role: "sales",
+          is_active: true,
           display_name: "فروشنده",
           email: "s@x.com",
         },
@@ -94,6 +96,10 @@ describe("MembersPage", () => {
       const p = typeof path === "string" ? path : "";
       if (isMePath(p)) return Promise.resolve(meResponse);
       if (typeof init?.method === "string" && init.method.toUpperCase() === "PATCH") {
+        const headers = new Headers(init.headers);
+        if (!headers.has("Idempotency-Key")) {
+          return Promise.reject(new Error("missing idempotency"));
+        }
         return Promise.reject(
           new ApiProblemError({
             status: 409,
@@ -107,6 +113,7 @@ describe("MembersPage", () => {
           id: "m1",
           user_id: "u-admin",
           role: "admin",
+          is_active: true,
           display_name: "مدیر یک",
           email: "admin@x.com",
         },
@@ -114,6 +121,7 @@ describe("MembersPage", () => {
           id: "m2",
           user_id: "u2",
           role: "admin",
+          is_active: true,
           display_name: "مدیر دو",
           email: "a2@x.com",
         },

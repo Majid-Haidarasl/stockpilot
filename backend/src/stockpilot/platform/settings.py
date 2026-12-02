@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,7 +20,7 @@ class Settings(BaseSettings):
         alias="STOCKPILOT_DATABASE_URL",
     )
     expected_schema_revision: str = Field(
-        default="0015_backup_heartbeat",
+        default="0018_membership_active",
         alias="STOCKPILOT_EXPECTED_SCHEMA_REVISION",
     )
     api_metrics_enabled: bool = Field(
@@ -66,6 +68,26 @@ class Settings(BaseSettings):
     oidc_client_secret: str = Field(
         default="stockpilot-dev-client-secret-change-me",
         alias="STOCKPILOT_OIDC_CLIENT_SECRET",
+    )
+    keycloak_admin_url: str = Field(
+        default="http://keycloak:8080",
+        alias="STOCKPILOT_KEYCLOAK_ADMIN_URL",
+    )
+    keycloak_realm: str = Field(
+        default="stockpilot",
+        alias="STOCKPILOT_KEYCLOAK_REALM",
+    )
+    keycloak_admin_client_id: str = Field(
+        default="stockpilot-user-admin",
+        alias="STOCKPILOT_KEYCLOAK_ADMIN_CLIENT_ID",
+    )
+    keycloak_admin_client_secret: str = Field(
+        default="",
+        alias="STOCKPILOT_KEYCLOAK_ADMIN_CLIENT_SECRET",
+    )
+    keycloak_admin_client_secret_file: Path = Field(
+        default=Path(".secrets/keycloak_user_admin_client_secret"),
+        alias="STOCKPILOT_KEYCLOAK_ADMIN_CLIENT_SECRET_FILE",
     )
     oidc_redirect_uri: str = Field(
         default="http://localhost:8200/auth/callback",

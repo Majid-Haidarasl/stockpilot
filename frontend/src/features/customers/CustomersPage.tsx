@@ -23,6 +23,9 @@ export function CustomersPage() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [city, setCity] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -37,12 +40,21 @@ export function CustomersPage() {
     mutationFn: async () => {
       await apiFetch(`/api/v1/tenants/${tenantId}/customers`, {
         method: "POST",
-        body: JSON.stringify({ name, phone: phone || null }),
+        body: JSON.stringify({
+          name,
+          phone: phone || null,
+          address_line: addressLine || null,
+          city: city || null,
+          postal_code: postalCode || null,
+        }),
       });
     },
     onSuccess: async () => {
       setName("");
       setPhone("");
+      setAddressLine("");
+      setCity("");
+      setPostalCode("");
       setFormError(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.customers(tenantId) });
     },
@@ -99,6 +111,11 @@ export function CustomersPage() {
       ),
     },
     {
+      id: "city",
+      header: "شهر",
+      render: (item) => item.city ?? "—",
+    },
+    {
       id: "actions",
       header: "عملیات",
       render: (item) => (
@@ -124,6 +141,26 @@ export function CustomersPage() {
           </Typography>
           <TextField label="نام" value={name} onChange={(e) => setName(e.target.value)} required />
           <TextField label="تلفن" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <TextField
+            label="نشانی"
+            value={addressLine}
+            onChange={(e) => setAddressLine(e.target.value)}
+          />
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <TextField
+              label="شهر"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="کد پستی"
+              value={postalCode}
+              onChange={(e) => setPostalCode(e.target.value)}
+              fullWidth
+              inputProps={{ dir: "ltr" }}
+            />
+          </Stack>
           <Button type="submit" variant="contained" disabled={createMutation.isPending}>
             ذخیره
           </Button>
@@ -152,6 +189,12 @@ export function CustomersPage() {
             <Typography variant="body2" color="text.secondary" dir="ltr">
               {item.phone ?? "بدون تلفن"}
             </Typography>
+            {item.city ? (
+              <Typography variant="body2" color="text.secondary">
+                {item.city}
+                {item.address_line ? ` · ${item.address_line}` : ""}
+              </Typography>
+            ) : null}
             <Button
               size="small"
               onClick={() => setEditing(item)}

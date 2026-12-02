@@ -130,3 +130,71 @@ def test_patch_customer_version_conflict() -> None:
     )
     assert response.status_code == 409
     assert response.json()["code"] == "VERSION_CONFLICT"
+
+
+def test_create_customer_with_address() -> None:
+    tenant_id, _, actor = _seed(Role.SALES)
+    client = _client(actor)
+    response = client.post(
+        f"/api/v1/tenants/{tenant_id}/customers",
+        json={
+            "name": "آدرس‌دار",
+            "phone": "09121234567",
+            "address_line": "خیابان ولیعصر",
+            "city": "تهران",
+            "postal_code": "1234567890",
+        },
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body["address_line"] == "خیابان ولیعصر"
+    assert body["city"] == "تهران"
+    assert body["postal_code"] == "1234567890"
+
+
+def test_create_customer_rejects_html_address() -> None:
+    tenant_id, _, actor = _seed(Role.SALES)
+    client = _client(actor)
+    response = client.post(
+        f"/api/v1/tenants/{tenant_id}/customers",
+        json={"name": "Bad", "address_line": "<script>x</script>"},
+    )
+    assert response.status_code == 422
+
+
+def test_create_customer_rejects_bad_postal() -> None:
+    tenant_id, _, actor = _seed(Role.SALES)
+    client = _client(actor)
+    response = client.post(
+        f"/api/v1/tenants/{tenant_id}/customers",
+        json={"name": "Bad", "postal_code": "ABC"},
+    )
+    assert response.status_code == 422
+
+
+def test_patch_customer_address() -> None:
+    tenant_id, _, actor = _seed(Role.SALES)
+    with UnitOfWork(engine=_migrator()) as uow:
+        row = CustomerRepository(uow.connection).create_customer(
+            tenant_id=tenant_id,
+            name="Old",
+            phone=None,
+            email=None,
+            notes=None,
+            city="اصفهان",
+        )
+    client = _client(actor)
+    response = client.patch(
+        f"/api/v1/tenants/{tenant_id}/customers/{row['id']}",
+        json={
+            "expected_version": int(row["version"]),
+            "address_line": "کوچه ۱",
+            "city": "شیراز",
+            "postal_code": "71-000",
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["address_line"] == "کوچه ۱"
+    assert body["city"] == "شیراز"
+    assert body["postal_code"] == "71-000"

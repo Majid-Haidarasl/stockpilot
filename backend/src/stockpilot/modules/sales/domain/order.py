@@ -85,6 +85,7 @@ class Order:
     status: OrderStatus
     version: int
     lines: list[OrderLine] = field(default_factory=list)
+    order_number: int | None = None
     reserved_at: datetime | None = None
     expires_at: datetime | None = None
     confirmed_at: datetime | None = None
@@ -109,6 +110,7 @@ class Order:
             status=OrderStatus.DRAFT,
             version=1,
             lines=[],
+            order_number=None,
         )
         order._set_lines(lines)
         return order

@@ -268,6 +268,7 @@ class AccessRepository:
                 FROM access.memberships m
                 JOIN access.tenants t ON t.id = m.tenant_id
                 WHERE m.user_id = :user_id
+                  AND m.is_active = true
                 ORDER BY t.name
                 """
                 ),
@@ -286,7 +287,9 @@ class AccessRepository:
                 SELECT m.id, m.tenant_id, m.user_id, m.role, t.slug, t.name
                 FROM access.memberships m
                 JOIN access.tenants t ON t.id = m.tenant_id
-                WHERE m.user_id = :user_id AND m.tenant_id = :tenant_id
+                WHERE m.user_id = :user_id
+                  AND m.tenant_id = :tenant_id
+                  AND m.is_active = true
                 """
                 ),
                 {"user_id": str(user_id), "tenant_id": str(tenant_id)},
@@ -340,7 +343,7 @@ class AccessRepository:
                 text(
                     """
                     UPDATE access.memberships
-                    SET role = :role, updated_at = now()
+                    SET role = :role, is_active = true, updated_at = now()
                     WHERE id = :id
                     """
                 ),
@@ -351,8 +354,8 @@ class AccessRepository:
         self._conn.execute(
             text(
                 """
-                INSERT INTO access.memberships (id, tenant_id, user_id, role)
-                VALUES (:id, :tenant_id, :user_id, :role)
+                INSERT INTO access.memberships (id, tenant_id, user_id, role, is_active)
+                VALUES (:id, :tenant_id, :user_id, :role, true)
                 """
             ),
             {
@@ -369,7 +372,8 @@ class AccessRepository:
             self._conn.execute(
                 text(
                     """
-                SELECT m.id, m.user_id, m.role, u.email, u.display_name, u.issuer, u.subject
+                SELECT m.id, m.user_id, m.role, m.is_active,
+                       u.email, u.display_name, u.issuer, u.subject
                 FROM access.memberships m
                 JOIN access.users u ON u.id = m.user_id
                 WHERE m.tenant_id = :tenant_id
@@ -400,6 +404,7 @@ class AccessRepository:
                 FROM access.memberships
                 WHERE tenant_id = :tenant_id
                   AND role IN ({placeholders})
+                  AND is_active = true
                 ORDER BY user_id
                 """
             ),
@@ -419,7 +424,9 @@ class AccessRepository:
             text(
                 """
                 SELECT COUNT(*) FROM access.memberships
-                WHERE tenant_id = :tenant_id AND role = 'admin'
+                WHERE tenant_id = :tenant_id
+                  AND role = 'admin'
+                  AND is_active = true
                 """
             ),
             {"tenant_id": str(tenant_id)},
@@ -432,6 +439,93 @@ class AccessRepository:
             {"id": str(tenant_id)},
         )
 
+    def get_member_in_tenant(self, membership_id: UUID, tenant_id: UUID) -> dict[str, Any] | None:
+        row = (
+            self._conn.execute(
+                text(
+                    """
+                SELECT m.id, m.user_id, m.tenant_id, m.role, m.is_active,
+                       u.email, u.display_name
+                FROM access.memberships m
+                JOIN access.users u ON u.id = m.user_id
+                WHERE m.id = :id AND m.tenant_id = :tenant_id
+                """
+                ),
+                {"id": str(membership_id), "tenant_id": str(tenant_id)},
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
+    def get_membership_any(self, user_id: UUID, tenant_id: UUID) -> dict[str, Any] | None:
+        row = (
+            self._conn.execute(
+                text(
+                    """
+                SELECT id, user_id, tenant_id, role, is_active
+                FROM access.memberships
+                WHERE user_id = :user_id AND tenant_id = :tenant_id
+                """
+                ),
+                {"user_id": str(user_id), "tenant_id": str(tenant_id)},
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
+    def create_membership(
+        self,
+        *,
+        tenant_id: UUID,
+        user_id: UUID,
+        role: Role,
+        is_active: bool = True,
+    ) -> dict[str, Any]:
+        membership_id = uuid4()
+        row = (
+            self._conn.execute(
+                text(
+                    """
+                INSERT INTO access.memberships (id, tenant_id, user_id, role, is_active)
+                VALUES (:id, :tenant_id, :user_id, :role, :is_active)
+                RETURNING id, user_id, tenant_id, role, is_active
+                """
+                ),
+                {
+                    "id": str(membership_id),
+                    "tenant_id": str(tenant_id),
+                    "user_id": str(user_id),
+                    "role": role.value,
+                    "is_active": is_active,
+                },
+            )
+            .mappings()
+            .one()
+        )
+        return dict(row)
+
+    def reactivate_membership(
+        self, membership_id: UUID, tenant_id: UUID, role: Role
+    ) -> dict[str, Any] | None:
+        row = (
+            self._conn.execute(
+                text(
+                    """
+                UPDATE access.memberships
+                SET role = :role, is_active = true, updated_at = now()
+                WHERE id = :id AND tenant_id = :tenant_id
+                RETURNING id, user_id, tenant_id, role, is_active
+                """
+                ),
+                {"id": str(membership_id), "tenant_id": str(tenant_id), "role": role.value},
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
     def update_member_role(
         self, membership_id: UUID, tenant_id: UUID, role: Role
     ) -> dict[str, Any] | None:
@@ -442,10 +536,34 @@ class AccessRepository:
                 UPDATE access.memberships
                 SET role = :role, updated_at = now()
                 WHERE id = :id AND tenant_id = :tenant_id
-                RETURNING id, user_id, tenant_id, role
+                RETURNING id, user_id, tenant_id, role, is_active
                 """
                 ),
                 {"id": str(membership_id), "tenant_id": str(tenant_id), "role": role.value},
+            )
+            .mappings()
+            .first()
+        )
+        return dict(row) if row else None
+
+    def update_member_active(
+        self, membership_id: UUID, tenant_id: UUID, *, is_active: bool
+    ) -> dict[str, Any] | None:
+        row = (
+            self._conn.execute(
+                text(
+                    """
+                UPDATE access.memberships
+                SET is_active = :is_active, updated_at = now()
+                WHERE id = :id AND tenant_id = :tenant_id
+                RETURNING id, user_id, tenant_id, role, is_active
+                """
+                ),
+                {
+                    "id": str(membership_id),
+                    "tenant_id": str(tenant_id),
+                    "is_active": is_active,
+                },
             )
             .mappings()
             .first()

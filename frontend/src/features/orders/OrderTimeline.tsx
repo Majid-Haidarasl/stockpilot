@@ -1,3 +1,4 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -102,13 +103,22 @@ export function OrderTimeline({ events, loading = false, errorMessage = null }: 
                 {EVENT_LABELS[event.event_type] ?? event.event_type}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {event.actor_display_name ?? "سامانه"} · {formatTehranDateTime(event.occurred_at)}
+                <Box component="span" sx={{ fontWeight: 600, color: "text.primary" }}>
+                  {event.actor_display_name ?? "سامانه"}
+                </Box>
+                {" · "}
+                {formatTehranDateTime(event.occurred_at)}
               </Typography>
               {event.from_status || event.to_status ? (
-                <Typography variant="body2">
-                  {event.from_status ? orderStatusLabel(event.from_status) : "—"} ←{" "}
-                  {event.to_status ? orderStatusLabel(event.to_status) : "—"}
-                </Typography>
+                <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Typography variant="body2" component="span">
+                    از {event.from_status ? orderStatusLabel(event.from_status) : "—"}
+                  </Typography>
+                  <ArrowBackIcon sx={{ fontSize: 16, color: "text.secondary", transform: "scaleX(-1)" }} aria-hidden />
+                  <Typography variant="body2" component="span">
+                    به {event.to_status ? orderStatusLabel(event.to_status) : "—"}
+                  </Typography>
+                </Stack>
               ) : null}
             </Stack>
           </Box>

@@ -63,6 +63,8 @@ export function mapApiProblem(
       return "مهلت رزرو به پایان رسیده است.";
     case "LAST_ADMIN":
       return "نمی‌توانید نقش آخرین مدیر سازمان را تغییر دهید.";
+    case "SELF_ROLE_CHANGE":
+      return "نمی‌توانید نقش خودتان را تغییر دهید.";
     case "IDEMPOTENCY_KEY_REUSED":
       return "این درخواست با کلید تکراری و بدنه متفاوت ارسال شده است.";
     case "IDEMPOTENCY_IN_PROGRESS":

@@ -62,6 +62,30 @@
       },
       "CreateCustomerBody": {
         "properties": {
+          "address_line": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "email": {
             "anyOf": [
               {
@@ -103,12 +127,64 @@
               }
             ],
             "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
           }
         },
         "required": [
           "name"
         ],
         "title": "CreateCustomerBody",
+        "type": "object"
+      },
+      "CreateMemberBody": {
+        "properties": {
+          "display_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "initial_password": {
+            "maxLength": 200,
+            "minLength": 8,
+            "title": "Initial Password",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "sales",
+              "warehouse",
+              "viewer"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "display_name",
+          "role",
+          "initial_password"
+        ],
+        "title": "CreateMemberBody",
         "type": "object"
       },
       "CreateOrderBody": {
@@ -176,6 +252,28 @@
       },
       "CustomerOut": {
         "properties": {
+          "address_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "email": {
             "anyOf": [
               {
@@ -217,6 +315,17 @@
             ],
             "title": "Phone"
           },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
           "tenant_id": {
             "title": "Tenant Id",
             "type": "string"
@@ -257,13 +366,27 @@
             "title": "Low Stock",
             "type": "array"
           },
+          "order_count": {
+            "title": "Order Count",
+            "type": "integer"
+          },
           "order_counts_by_status": {
             "additionalProperties": {
               "type": "integer"
             },
-            "description": "Counts for each order status in the tenant",
+            "description": "Counts for each order status in the selected created_at range",
             "title": "Order Counts By Status",
             "type": "object"
+          },
+          "orders_over_time": {
+            "items": {
+              "$ref": "#/components/schemas/OrdersOverTimePointOut"
+            },
+            "title": "Orders Over Time",
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/PreviousPeriodOut"
           },
           "range_from": {
             "format": "date-time",
@@ -275,18 +398,67 @@
             "title": "Range To",
             "type": "string"
           },
+          "recent_orders": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardRecentOrderOut"
+            },
+            "title": "Recent Orders",
+            "type": "array"
+          },
           "shipped_total": {
             "$ref": "#/components/schemas/MoneyOut"
           }
         },
         "required": [
           "order_counts_by_status",
+          "order_count",
           "shipped_total",
+          "previous",
+          "orders_over_time",
+          "recent_orders",
           "low_stock",
           "range_from",
           "range_to"
         ],
         "title": "DashboardOut",
+        "type": "object"
+      },
+      "DashboardRecentOrderOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyOut"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "customer_name",
+          "status",
+          "total",
+          "created_at"
+        ],
+        "title": "DashboardRecentOrderOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -615,6 +787,10 @@
             "title": "Id",
             "type": "string"
           },
+          "order_number": {
+            "title": "Order Number",
+            "type": "integer"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -632,6 +808,7 @@
           "id",
           "tenant_id",
           "customer_id",
+          "order_number",
           "status",
           "version"
         ],
@@ -678,6 +855,10 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "order_number": {
+            "title": "Order Number",
+            "type": "integer"
           },
           "reserved_at": {
             "anyOf": [
@@ -727,6 +908,7 @@
           "id",
           "tenant_id",
           "customer_id",
+          "order_number",
           "status",
           "version",
           "lines",
@@ -789,8 +971,51 @@
         "title": "OrderTimelineEventOut",
         "type": "object"
       },
+      "OrdersOverTimePointOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "description": "Gregorian YYYY-MM-DD in Asia/Tehran",
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count"
+        ],
+        "title": "OrdersOverTimePointOut",
+        "type": "object"
+      },
       "PatchCustomerBody": {
         "properties": {
+          "address_line": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Line"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "email": {
             "anyOf": [
               {
@@ -843,6 +1068,18 @@
               }
             ],
             "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
           }
         },
         "required": [
@@ -864,20 +1101,35 @@
             ],
             "title": "Expected Version"
           },
-          "role": {
-            "enum": [
-              "admin",
-              "sales",
-              "warehouse",
-              "viewer"
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Role",
-            "type": "string"
+            "title": "Is Active"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "sales",
+                  "warehouse",
+                  "viewer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
-        "required": [
-          "role"
-        ],
         "title": "PatchMemberBody",
         "type": "object"
       },
@@ -980,6 +1232,23 @@
           "expected_version"
         ],
         "title": "PatchProductBody",
+        "type": "object"
+      },
+      "PreviousPeriodOut": {
+        "properties": {
+          "order_count": {
+            "title": "Order Count",
+            "type": "integer"
+          },
+          "shipped_total": {
+            "$ref": "#/components/schemas/MoneyOut"
+          }
+        },
+        "required": [
+          "order_count",
+          "shipped_total"
+        ],
+        "title": "PreviousPeriodOut",
         "type": "object"
       },
       "ProductImageOut": {
@@ -1157,6 +1426,21 @@
           "image_ids"
         ],
         "title": "ReorderBody",
+        "type": "object"
+      },
+      "ResetMemberPasswordBody": {
+        "properties": {
+          "new_password": {
+            "maxLength": 200,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password"
+        ],
+        "title": "ResetMemberPasswordBody",
         "type": "object"
       },
       "ValidationError": {
@@ -2153,6 +2437,96 @@
         "tags": [
           "members"
         ]
+      },
+      "post": {
+        "operationId": "create_member_api_v1_tenants__tenant_id__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMemberBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {}
+                  ],
+                  "title": "Response Create Member Api V1 Tenants  Tenant Id  Members Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Member",
+        "tags": [
+          "members"
+        ]
       }
     },
     "/api/v1/tenants/{tenant_id}/members/{member_id}": {
@@ -2177,6 +2551,22 @@
               "format": "uuid",
               "title": "Member Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           },
           {
@@ -2236,6 +2626,108 @@
           }
         },
         "summary": "Patch Member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenant_id}/members/{member_id}/reset-password": {
+      "post": {
+        "operationId": "reset_member_password_api_v1_tenants__tenant_id__members__member_id__reset_password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Member Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetMemberPasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {}
+                  ],
+                  "title": "Response Reset Member Password Api V1 Tenants  Tenant Id  Members  Member Id  Reset Password Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Member Password",
         "tags": [
           "members"
         ]

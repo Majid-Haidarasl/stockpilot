@@ -12,6 +12,7 @@ import { Link as RouterLink, useParams } from "react-router-dom";
 import { apiFetch, type Customer, type OrderListItem } from "../../shared/api";
 import { statusFromQueryError } from "../../shared/pageStatus";
 import { queryKeys } from "../../shared/query/keys";
+import { formatOrderNumber } from "../../shared/orderNumber";
 import { formatTehranDateTime } from "../../shared/tehranDisplay";
 import {
   DataTable,
@@ -34,10 +35,6 @@ const STATUS_FILTERS = [
 ] as const;
 
 const PAGE_SIZE = 20;
-
-function orderShortId(id: string): string {
-  return `${id.slice(0, 8)}…`;
-}
 
 export function OrderListPage() {
   const { tenantId = "" } = useParams();
@@ -139,18 +136,17 @@ export function OrderListPage() {
       ),
     },
     {
-      id: "id",
-      header: "شناسه",
+      id: "order_number",
+      header: "شماره",
       render: (order) => (
         <Typography
           component={RouterLink}
           to={`/t/${tenantId}/orders/${order.id}`}
           variant="body2"
           color="text.secondary"
-          dir="ltr"
           sx={{ textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
         >
-          {orderShortId(order.id)}
+          {formatOrderNumber(order.order_number)}
         </Typography>
       ),
     },
@@ -213,8 +209,8 @@ export function OrderListPage() {
                 <Typography sx={{ fontWeight: 600 }}>
                   {customerName.get(order.customer_id) ?? "مشتری"}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" dir="ltr">
-                  {orderShortId(order.id)}
+                <Typography variant="body2" color="text.secondary">
+                  {formatOrderNumber(order.order_number)}
                 </Typography>
                 {order.created_at ? (
                   <Typography variant="caption" color="text.secondary">

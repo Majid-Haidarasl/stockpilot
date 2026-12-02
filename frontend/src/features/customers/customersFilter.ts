@@ -6,6 +6,15 @@ export function filterCustomersBySearch(items: Customer[], search: string): Cust
   return items.filter((c) => {
     const name = c.name.toLowerCase();
     const phone = (c.phone ?? "").toLowerCase();
-    return name.includes(q) || phone.includes(q);
+    const city = (c.city ?? "").toLowerCase();
+    const address = (c.address_line ?? "").toLowerCase();
+    const postal = (c.postal_code ?? "").toLowerCase();
+    return (
+      name.includes(q) ||
+      phone.includes(q) ||
+      city.includes(q) ||
+      address.includes(q) ||
+      postal.includes(q)
+    );
   });
 }

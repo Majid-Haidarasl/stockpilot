@@ -79,7 +79,7 @@ class OrderRepository:
             self._conn.execute(
                 text(
                     """
-                SELECT id, tenant_id, customer_id, status, version,
+                SELECT id, tenant_id, customer_id, status, version, order_number,
                        reserved_at, expires_at, confirmed_at, shipped_at, cancelled_at,
                        created_at, updated_at
                 FROM sales.orders
@@ -121,7 +121,7 @@ class OrderRepository:
             self._conn.execute(
                 text(
                     """
-                SELECT id, tenant_id, customer_id, status, version,
+                SELECT id, tenant_id, customer_id, status, version, order_number,
                        reserved_at, expires_at, confirmed_at, shipped_at, cancelled_at,
                        created_at, updated_at
                 FROM sales.orders
@@ -136,6 +136,22 @@ class OrderRepository:
         if row is None:
             return None
         return self._hydrate(row)
+
+    def allocate_order_number(self, tenant_id: UUID) -> int:
+        """Atomically allocate the next per-tenant order_number (gap-tolerant)."""
+        value = self._conn.execute(
+            text(
+                """
+                INSERT INTO sales.order_number_counters (tenant_id, last_value)
+                VALUES (:tenant_id, 1)
+                ON CONFLICT (tenant_id) DO UPDATE
+                  SET last_value = sales.order_number_counters.last_value + 1
+                RETURNING last_value
+                """
+            ),
+            {"tenant_id": str(tenant_id)},
+        ).scalar_one()
+        return int(value)
 
     def _hydrate(self, row: Any) -> Order:
         lines = (
@@ -160,6 +176,7 @@ class OrderRepository:
             customer_id=UUID(str(row["customer_id"])),
             status=OrderStatus(str(row["status"])),
             version=int(row["version"]),
+            order_number=int(row["order_number"] or 0),
             reserved_at=row["reserved_at"],
             expires_at=row["expires_at"],
             confirmed_at=row["confirmed_at"],
@@ -182,14 +199,16 @@ class OrderRepository:
         )
 
     def insert_order(self, order: Order) -> None:
+        if order.order_number is None:
+            order.order_number = self.allocate_order_number(order.tenant_id)
         self._conn.execute(
             text(
                 """
                 INSERT INTO sales.orders (
-                  id, tenant_id, customer_id, status, version,
+                  id, tenant_id, customer_id, status, version, order_number,
                   reserved_at, expires_at, confirmed_at, shipped_at, cancelled_at
                 ) VALUES (
-                  :id, :tenant_id, :customer_id, :status, :version,
+                  :id, :tenant_id, :customer_id, :status, :version, :order_number,
                   :reserved_at, :expires_at, :confirmed_at, :shipped_at, :cancelled_at
                 )
                 """
@@ -255,7 +274,7 @@ class OrderRepository:
             self._conn.execute(
                 text(
                     f"""
-                SELECT id, tenant_id, customer_id, status, version,
+                SELECT id, tenant_id, customer_id, status, version, order_number,
                        reserved_at, expires_at, created_at, updated_at
                 FROM sales.orders
                 WHERE {where}
@@ -353,12 +372,15 @@ class OrderRepository:
             )
 
     def _order_params(self, order: Order) -> dict[str, Any]:
+        if order.order_number is None:
+            raise ValueError("order_number must be allocated before persistence")
         return {
             "id": str(order.id),
             "tenant_id": str(order.tenant_id),
             "customer_id": str(order.customer_id),
             "status": order.status.value,
             "version": order.version,
+            "order_number": int(order.order_number),
             "reserved_at": order.reserved_at,
             "expires_at": order.expires_at,
             "confirmed_at": order.confirmed_at,

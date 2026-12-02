@@ -5,6 +5,7 @@ import { ProductsPage } from "../features/catalog/ProductsPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { ErrorFallbackPage } from "../features/errors/ErrorFallbackPage";
 import { NotFoundPage, TenantNotFoundPage } from "../features/errors/NotFoundPage";
+import { FeaturesPage } from "../features/home/FeaturesPage";
 import { HomePage } from "../features/home/HomePage";
 import { InventoryPage } from "../features/inventory/InventoryPage";
 import { MembersPage } from "../features/members/MembersPage";
@@ -18,6 +19,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/features" element={<FeaturesPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/orgs" element={<OrgPickerPage />} />
       <Route path="/error" element={<ErrorFallbackPage />} />

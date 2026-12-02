@@ -9,6 +9,11 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+_CUSTOMER_COLS = (
+    "id, tenant_id, name, phone, email, notes, "
+    "address_line, city, postal_code, version, created_at, updated_at"
+)
+
 
 class CustomerRepository:
     def __init__(self, conn: Connection) -> None:
@@ -18,8 +23,8 @@ class CustomerRepository:
         rows = (
             self._conn.execute(
                 text(
-                    """
-                SELECT id, tenant_id, name, phone, email, notes, version, created_at, updated_at
+                    f"""
+                SELECT {_CUSTOMER_COLS}
                 FROM sales.customers
                 WHERE tenant_id = :tenant_id
                 ORDER BY name
@@ -40,15 +45,21 @@ class CustomerRepository:
         phone: str | None,
         email: str | None,
         notes: str | None,
+        address_line: str | None = None,
+        city: str | None = None,
+        postal_code: str | None = None,
     ) -> dict[str, Any]:
         customer_id = uuid4()
         row = (
             self._conn.execute(
                 text(
-                    """
-                INSERT INTO sales.customers (id, tenant_id, name, phone, email, notes)
-                VALUES (:id, :tenant_id, :name, :phone, :email, :notes)
-                RETURNING id, tenant_id, name, phone, email, notes, version, created_at, updated_at
+                    f"""
+                INSERT INTO sales.customers
+                  (id, tenant_id, name, phone, email, notes, address_line, city, postal_code)
+                VALUES
+                  (:id, :tenant_id, :name, :phone, :email, :notes,
+                   :address_line, :city, :postal_code)
+                RETURNING {_CUSTOMER_COLS}
                 """
                 ),
                 {
@@ -58,6 +69,9 @@ class CustomerRepository:
                     "phone": phone,
                     "email": email,
                     "notes": notes,
+                    "address_line": address_line,
+                    "city": city,
+                    "postal_code": postal_code,
                 },
             )
             .mappings()
@@ -75,6 +89,12 @@ class CustomerRepository:
         phone: str | None,
         email: str | None,
         notes: str | None,
+        address_line: str | None = None,
+        city: str | None = None,
+        postal_code: str | None = None,
+        set_address_line: bool = False,
+        set_city: bool = False,
+        set_postal_code: bool = False,
     ) -> dict[str, Any] | None:
         current = (
             self._conn.execute(
@@ -97,16 +117,21 @@ class CustomerRepository:
         row = (
             self._conn.execute(
                 text(
-                    """
+                    f"""
                 UPDATE sales.customers
                 SET name = COALESCE(:name, name),
                     phone = COALESCE(:phone, phone),
                     email = COALESCE(:email, email),
                     notes = COALESCE(:notes, notes),
+                    address_line = CASE
+                      WHEN :set_address_line THEN :address_line ELSE address_line END,
+                    city = CASE WHEN :set_city THEN :city ELSE city END,
+                    postal_code = CASE
+                      WHEN :set_postal_code THEN :postal_code ELSE postal_code END,
                     version = version + 1,
                     updated_at = now()
                 WHERE tenant_id = :tenant_id AND id = :id AND version = :expected_version
-                RETURNING id, tenant_id, name, phone, email, notes, version, created_at, updated_at
+                RETURNING {_CUSTOMER_COLS}
                 """
                 ),
                 {
@@ -117,6 +142,12 @@ class CustomerRepository:
                     "phone": phone,
                     "email": email,
                     "notes": notes,
+                    "address_line": address_line,
+                    "city": city,
+                    "postal_code": postal_code,
+                    "set_address_line": set_address_line,
+                    "set_city": set_city,
+                    "set_postal_code": set_postal_code,
                 },
             )
             .mappings()

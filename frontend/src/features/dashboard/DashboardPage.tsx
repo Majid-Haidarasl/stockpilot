@@ -20,11 +20,12 @@ import {
   apiFetch,
   type Dashboard,
   type DashboardLowStock,
-  type OrderListItem,
 } from "../../shared/api";
 import { formatRial, toPersianDigits } from "../../shared/money";
+import { formatOrderNumber } from "../../shared/orderNumber";
 import { statusFromQueryError } from "../../shared/pageStatus";
 import { queryKeys } from "../../shared/query/keys";
+import { formatTehranDateTime } from "../../shared/tehranDisplay";
 import {
   DataTable,
   EmptyState,
@@ -39,6 +40,8 @@ import {
   type DataTableColumn,
 } from "../../shared/ui";
 import { OrderStatusBadge } from "../orders/status";
+import { compareHint } from "./compareHint";
+import { OrdersOverTimeChart, StatusBarChart } from "./DashboardCharts";
 import {
   dateToTehranYmd,
   tehranDatePresets,
@@ -51,17 +54,6 @@ import {
   tehranDayStartUtcIso,
   todayTehranYmd,
 } from "./tehranRange";
-
-const STATUS_ORDER = [
-  "DRAFT",
-  "RESERVED",
-  "CONFIRMED",
-  "SHIPPED",
-  "CANCELLED",
-  "EXPIRED",
-] as const;
-
-const RECENT_ORDERS_LIMIT = 5;
 
 function DateRangeFields({
   fromYmd,
@@ -222,23 +214,11 @@ function DashboardBody({
   data: Dashboard | undefined;
   tenantId: string;
 }) {
-  const recentQuery = useQuery({
-    queryKey: queryKeys.recentOrders(tenantId, RECENT_ORDERS_LIMIT),
-    queryFn: () => {
-      const params = new URLSearchParams({ limit: String(RECENT_ORDERS_LIMIT) });
-      return apiFetch<OrderListItem[]>(
-        `/api/v1/tenants/${tenantId}/orders?${params.toString()}`,
-      );
-    },
-    enabled: Boolean(tenantId),
-  });
-
   if (!data) {
     return <EmptyState message="داده‌ای برای نمایش نیست." />;
   }
 
   const counts = data.order_counts_by_status;
-  const totalOrders = STATUS_ORDER.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
   const reservedCount = counts.RESERVED ?? 0;
   const lowStockCount = data.low_stock.length;
 
@@ -276,7 +256,46 @@ function DashboardBody({
     },
   ];
 
-  const recent = recentQuery.data ?? [];
+  const recentColumns: DataTableColumn<(typeof data.recent_orders)[number]>[] = [
+    {
+      id: "customer",
+      header: "مشتری",
+      render: (row) => (
+        <Typography
+          component={RouterLink}
+          to={`/t/${tenantId}/orders/${row.id}`}
+          sx={{
+            fontWeight: 600,
+            color: "inherit",
+            textDecoration: "none",
+            "&:hover": { textDecoration: "underline" },
+          }}
+        >
+          {row.customer_name}
+        </Typography>
+      ),
+    },
+    {
+      id: "number",
+      header: "شماره",
+      render: (row) => formatOrderNumber(row.order_number),
+    },
+    {
+      id: "amount",
+      header: "مبلغ",
+      render: (row) => formatRial(row.total.amount),
+    },
+    {
+      id: "status",
+      header: "وضعیت",
+      render: (row) => <OrderStatusBadge status={row.status} />,
+    },
+    {
+      id: "date",
+      header: "تاریخ",
+      render: (row) => formatTehranDateTime(row.created_at),
+    },
+  ];
 
   return (
     <Stack spacing={3}>
@@ -289,22 +308,24 @@ function DashboardBody({
       >
         <StatCard
           label="تعداد سفارش‌ها"
-          value={toPersianDigits(String(totalOrders))}
+          value={toPersianDigits(String(data.order_count))}
+          hint={compareHint(data.order_count, data.previous.order_count)}
           icon={<ReceiptLongOutlinedIcon />}
         />
         <StatCard
-          label="جمع ارسال‌شده"
+          label="جمع ارسال‌شده (ریال)"
           value={formatRial(data.shipped_total.amount)}
-          hint="در بازه انتخاب‌شده"
+          hint={`دوره قبل: ${formatRial(data.previous.shipped_total.amount)}`}
           icon={<LocalShippingOutlinedIcon />}
         />
         <StatCard
           label="سفارش‌های رزروشده"
           value={toPersianDigits(String(reservedCount))}
+          hint="در بازه انتخاب‌شده"
           icon={<LockOutlinedIcon />}
         />
         <StatCard
-          label="کمبود موجودی"
+          label="کمبود موجودی (فعلی)"
           value={toPersianDigits(String(lowStockCount))}
           icon={<Inventory2OutlinedIcon />}
         />
@@ -322,81 +343,70 @@ function DashboardBody({
           <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
             تعداد سفارش‌ها بر اساس وضعیت
           </Typography>
-          {totalOrders === 0 ? (
-            <EmptyState message="هنوز سفارشی ثبت نشده است." />
-          ) : (
-            <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
-              {STATUS_ORDER.map((status) => (
-                <Stack key={status} direction="row" spacing={0.75} alignItems="center">
-                  <OrderStatusBadge status={status} />
-                  <Typography variant="body2" color="text.secondary">
-                    {toPersianDigits(String(counts[status] ?? 0))}
-                  </Typography>
-                </Stack>
-              ))}
-            </Stack>
-          )}
+          <StatusBarChart counts={counts} />
         </SectionCard>
 
         <SectionCard>
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            sx={{ mb: 1.5 }}
-          >
-            <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
-              سفارش‌های اخیر
-            </Typography>
-            <Button
-              component={RouterLink}
-              to={`/t/${tenantId}/orders`}
-              size="small"
-            >
-              همه
-            </Button>
-          </Stack>
-          {recentQuery.isPending ? (
-            <Skeleton variant="rounded" height={120} />
-          ) : recentQuery.isError ? (
-            <Typography variant="body2" color="text.secondary">
-              بارگذاری سفارش‌های اخیر ممکن نشد.
-            </Typography>
-          ) : recent.length === 0 ? (
-            <EmptyState message="هنوز سفارشی ثبت نشده است." />
-          ) : (
-            <Stack spacing={1}>
-              {recent.map((order) => (
-                <Button
-                  key={order.id}
-                  component={RouterLink}
-                  to={`/t/${tenantId}/orders/${order.id}`}
-                  variant="text"
-                  color="inherit"
-                  sx={{
-                    justifyContent: "space-between",
-                    textAlign: "start",
-                    px: 1,
-                    py: 1,
-                    borderRadius: 1.5,
-                    border: 1,
-                    borderColor: "divider",
-                  }}
-                >
-                  <Typography variant="body2" sx={{ fontWeight: 600 }} dir="ltr">
-                    {order.id.slice(0, 8)}…
-                  </Typography>
-                  <OrderStatusBadge status={order.status} />
-                </Button>
-              ))}
-            </Stack>
-          )}
+          <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
+            روند سفارش‌ها در بازه
+          </Typography>
+          <OrdersOverTimeChart points={data.orders_over_time} />
         </SectionCard>
       </Box>
 
+      <SectionCard>
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{ mb: 1.5 }}
+        >
+          <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
+            سفارش‌های اخیر بازه
+          </Typography>
+          <Button component={RouterLink} to={`/t/${tenantId}/orders`} size="small">
+            همه
+          </Button>
+        </Stack>
+        <DataTable
+          columns={recentColumns}
+          rows={data.recent_orders}
+          rowKey={(row) => row.id}
+          emptyMessage="هنوز سفارشی ثبت نشده است."
+          renderMobileRow={(row) => (
+            <Box
+              component={RouterLink}
+              to={`/t/${tenantId}/orders/${row.id}`}
+              sx={{
+                p: 1.5,
+                display: "block",
+                textDecoration: "none",
+                color: "inherit",
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+              }}
+            >
+              <Stack direction="row" justifyContent="space-between" spacing={1}>
+                <Box>
+                  <Typography sx={{ fontWeight: 600 }}>{row.customer_name}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {formatOrderNumber(row.order_number)} · {formatRial(row.total.amount)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {formatTehranDateTime(row.created_at)}
+                  </Typography>
+                </Box>
+                <OrderStatusBadge status={row.status} />
+              </Stack>
+            </Box>
+          )}
+        />
+      </SectionCard>
+
       <Box>
         <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
-          کالاهای زیر آستانه هشدار موجودی
+          کالاهای زیر آستانه هشدار موجودی (فعلی)
         </Typography>
         <DataTable
           columns={lowStockColumns}

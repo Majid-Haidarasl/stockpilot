@@ -23,8 +23,8 @@ describe("OrderTimeline", () => {
 
     expect(screen.getByText("رزرو")).toBeInTheDocument();
     expect(screen.getByText(/سارا/)).toBeInTheDocument();
-    expect(screen.getByText(/پیش‌نویس/)).toBeInTheDocument();
-    expect(screen.getByText(/رزروشده/)).toBeInTheDocument();
+    expect(screen.getByText(/از پیش‌نویس/)).toBeInTheDocument();
+    expect(screen.getByText(/به رزروشده/)).toBeInTheDocument();
   });
 
   it("shows empty state when there are no events", () => {

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from stockpilot.modules.access.public import ActorContext, require_actor, require_csrf
 from stockpilot.modules.sales.adapters.outbound.customer_repo import CustomerRepository
@@ -14,6 +15,22 @@ from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.uow import UnitOfWork
 
 router = APIRouter(tags=["customers"])
+
+_HTML_TAG = re.compile(r"[<>]")
+_POSTAL = re.compile(r"^[0-9\-]*$")
+
+
+def _strip_optional(v: object) -> object:
+    if isinstance(v, str):
+        cleaned = v.strip()
+        return cleaned if cleaned else None
+    return v
+
+
+def _reject_html(v: object) -> object:
+    if isinstance(v, str) and _HTML_TAG.search(v):
+        raise ValueError("must be plain text without HTML")
+    return v
 
 
 class CustomerOut(BaseModel):
@@ -23,6 +40,9 @@ class CustomerOut(BaseModel):
     phone: str | None = None
     email: str | None = None
     notes: str | None = None
+    address_line: str | None = None
+    city: str | None = None
+    postal_code: str | None = None
     version: int
 
 
@@ -31,6 +51,31 @@ class CreateCustomerBody(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     email: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(default=None, max_length=2000)
+    address_line: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
+    @field_validator("address_line", "city", "notes", "phone", "email", mode="before")
+    @classmethod
+    def clean_optional(cls, v: object) -> object:
+        return _reject_html(_strip_optional(v))
+
+    @field_validator("postal_code", mode="before")
+    @classmethod
+    def clean_postal(cls, v: object) -> object:
+        cleaned = _strip_optional(v)
+        if cleaned is None:
+            return None
+        if not isinstance(cleaned, str) or not _POSTAL.match(cleaned):
+            raise ValueError("postal_code may only contain digits and hyphens")
+        return cleaned
 
 
 class PatchCustomerBody(BaseModel):
@@ -39,6 +84,31 @@ class PatchCustomerBody(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     email: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(default=None, max_length=2000)
+    address_line: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default=None, max_length=100)
+    postal_code: str | None = Field(default=None, max_length=20)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
+    @field_validator("address_line", "city", "notes", "phone", "email", mode="before")
+    @classmethod
+    def clean_optional(cls, v: object) -> object:
+        return _reject_html(_strip_optional(v))
+
+    @field_validator("postal_code", mode="before")
+    @classmethod
+    def clean_postal(cls, v: object) -> object:
+        cleaned = _strip_optional(v)
+        if cleaned is None:
+            return None
+        if not isinstance(cleaned, str) or not _POSTAL.match(cleaned):
+            raise ValueError("postal_code may only contain digits and hyphens")
+        return cleaned
 
 
 def _to_out(row: dict[str, Any]) -> CustomerOut:
@@ -49,6 +119,9 @@ def _to_out(row: dict[str, Any]) -> CustomerOut:
         phone=row.get("phone"),
         email=row.get("email"),
         notes=row.get("notes"),
+        address_line=row.get("address_line"),
+        city=row.get("city"),
+        postal_code=row.get("postal_code"),
         version=int(row["version"]),
     )
 
@@ -76,10 +149,13 @@ def create_customer(
         repo = CustomerRepository(uow.connection)
         row = repo.create_customer(
             tenant_id=tenant_id,
-            name=body.name.strip(),
+            name=body.name,
             phone=body.phone,
             email=body.email,
             notes=body.notes,
+            address_line=body.address_line,
+            city=body.city,
+            postal_code=body.postal_code,
         )
         repo.write_audit(
             tenant_id=tenant_id,
@@ -111,6 +187,12 @@ def patch_customer(
             phone=body.phone,
             email=body.email,
             notes=body.notes,
+            address_line=body.address_line,
+            city=body.city,
+            postal_code=body.postal_code,
+            set_address_line="address_line" in body.model_fields_set,
+            set_city="city" in body.model_fields_set,
+            set_postal_code="postal_code" in body.model_fields_set,
         )
         if result is None:
             return problem(status=404, code="NOT_FOUND", title="Not found")

@@ -76,12 +76,13 @@ def test_backup_role_cannot_write_tables_directly() -> None:
     statements = (
         "INSERT INTO platform.heartbeats (service_name, last_success_at) VALUES ('backup', now())",
         "UPDATE platform.heartbeats SET details = '{}'::jsonb WHERE service_name = 'backup'",
-        "INSERT INTO sales.orders (id, tenant_id, customer_id, status, version) "
+        "INSERT INTO sales.orders "
+        "(id, tenant_id, customer_id, status, version, order_number) "
         "VALUES ("
         "'00000000-0000-0000-0000-000000000099',"
         "'00000000-0000-0000-0000-000000000001',"
         "'00000000-0000-0000-0000-000000000002',"
-        "'DRAFT', 1)",
+        "'DRAFT', 1, 1)",
     )
     with _backup().connect() as conn:
         for sql in statements:

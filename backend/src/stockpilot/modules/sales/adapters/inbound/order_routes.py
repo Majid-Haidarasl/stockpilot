@@ -73,6 +73,7 @@ class OrderOut(BaseModel):
     id: str
     tenant_id: str
     customer_id: str
+    order_number: int
     status: str
     version: int
     lines: list[OrderLineOut]
@@ -88,6 +89,7 @@ class OrderListItemOut(BaseModel):
     id: str
     tenant_id: str
     customer_id: str
+    order_number: int
     status: str
     version: int
     created_at: datetime | None = None
@@ -153,10 +155,13 @@ def _timeline_event(row: dict[str, Any]) -> OrderTimelineEventOut:
 
 def _order_out(order: Order) -> OrderOut:
     total = order.total()
+    if order.order_number is None:
+        raise RuntimeError("order_number missing on persisted order")
     return OrderOut(
         id=str(order.id),
         tenant_id=str(order.tenant_id),
         customer_id=str(order.customer_id),
+        order_number=int(order.order_number),
         status=order.status.value,
         version=order.version,
         lines=[
@@ -242,6 +247,7 @@ def list_orders(
             id=str(r["id"]),
             tenant_id=str(r["tenant_id"]),
             customer_id=str(r["customer_id"]),
+            order_number=int(r["order_number"]),
             status=str(r["status"]),
             version=int(r["version"]),
             created_at=r.get("created_at"),

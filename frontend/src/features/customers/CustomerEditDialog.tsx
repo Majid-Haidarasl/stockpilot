@@ -4,6 +4,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Stack,
   TextField,
 } from "@mui/material";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -33,15 +34,25 @@ export function CustomerEditDialog({
   const triggerRestoreRef = useRef<HTMLElement | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [city, setCity] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [expectedVersion, setExpectedVersion] = useState(1);
+
+  function hydrate(c: Customer) {
+    setName(c.name);
+    setPhone(c.phone ?? "");
+    setAddressLine(c.address_line ?? "");
+    setCity(c.city ?? "");
+    setPostalCode(c.postal_code ?? "");
+    setExpectedVersion(c.version);
+  }
 
   useEffect(() => {
     if (open && customer) {
       triggerRestoreRef.current = document.activeElement as HTMLElement | null;
-      setName(customer.name);
-      setPhone(customer.phone ?? "");
-      setExpectedVersion(customer.version);
+      hydrate(customer);
       setFormError(null);
       const t = window.setTimeout(() => nameInputRef.current?.focus(), 0);
       return () => window.clearTimeout(t);
@@ -60,6 +71,9 @@ export function CustomerEditDialog({
             expected_version: expectedVersion,
             name: name.trim(),
             phone: phone.trim() || null,
+            address_line: addressLine.trim() || null,
+            city: city.trim() || null,
+            postal_code: postalCode.trim() || null,
           }),
         },
       );
@@ -77,9 +91,7 @@ export function CustomerEditDialog({
           .getQueryData<Customer[]>(queryKeys.customers(tenantId))
           ?.find((c) => c.id === customer?.id);
         if (refreshed) {
-          setExpectedVersion(refreshed.version);
-          setName(refreshed.name);
-          setPhone(refreshed.phone ?? "");
+          hydrate(refreshed);
         } else {
           await queryClient.refetchQueries({ queryKey: queryKeys.customers(tenantId) });
         }
@@ -111,7 +123,7 @@ export function CustomerEditDialog({
       onClose={handleClose}
       aria-labelledby={titleId}
       fullWidth
-      maxWidth="xs"
+      maxWidth="sm"
     >
       <DialogTitle id={titleId}>ویرایش مشتری</DialogTitle>
       <BoxForm onSubmit={(e) => void onSubmit(e)}>
@@ -131,6 +143,27 @@ export function CustomerEditDialog({
             onChange={(e) => setPhone(e.target.value)}
             fullWidth
           />
+          <TextField
+            label="نشانی"
+            value={addressLine}
+            onChange={(e) => setAddressLine(e.target.value)}
+            fullWidth
+          />
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <TextField
+              label="شهر"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="کد پستی"
+              value={postalCode}
+              onChange={(e) => setPostalCode(e.target.value)}
+              fullWidth
+              inputProps={{ dir: "ltr" }}
+            />
+          </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={handleClose} color="inherit">

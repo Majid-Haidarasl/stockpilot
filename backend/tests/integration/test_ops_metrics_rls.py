@@ -56,14 +56,26 @@ def _seed_tenant_customer() -> tuple[UUID, UUID]:
 def _insert_stale_reserved(tenant_id: UUID, customer_id: UUID) -> UUID:
     order_id = uuid4()
     with _migrator().begin() as conn:
+        order_number = conn.execute(
+            text(
+                """
+                INSERT INTO sales.order_number_counters (tenant_id, last_value)
+                VALUES (:tenant_id, 1)
+                ON CONFLICT (tenant_id) DO UPDATE
+                  SET last_value = sales.order_number_counters.last_value + 1
+                RETURNING last_value
+                """
+            ),
+            {"tenant_id": str(tenant_id)},
+        ).scalar_one()
         conn.execute(
             text(
                 """
                 INSERT INTO sales.orders (
-                  id, tenant_id, customer_id, status, version,
+                  id, tenant_id, customer_id, status, version, order_number,
                   reserved_at, expires_at, created_at, updated_at
                 ) VALUES (
-                  :id, :tenant_id, :customer_id, 'RESERVED', 1,
+                  :id, :tenant_id, :customer_id, 'RESERVED', 1, :order_number,
                   now() - interval '1 hour',
                   now() - interval '10 minutes',
                   now(), now()
@@ -74,6 +86,7 @@ def _insert_stale_reserved(tenant_id: UUID, customer_id: UUID) -> UUID:
                 "id": str(order_id),
                 "tenant_id": str(tenant_id),
                 "customer_id": str(customer_id),
+                "order_number": int(order_number),
             },
         )
     return order_id

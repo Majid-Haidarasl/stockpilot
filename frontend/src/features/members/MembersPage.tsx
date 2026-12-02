@@ -2,15 +2,21 @@ import {
   Alert,
   Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   MenuItem,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiFetch, mapApiError, type MeResponse, type Member } from "../../shared/api";
+import { createIdempotentAction } from "../../shared/mutations/idempotentAction";
 import { statusFromQueryError } from "../../shared/pageStatus";
 import { queryKeys } from "../../shared/query/keys";
 import { getTenant } from "../../shared/tenant";
@@ -38,6 +44,7 @@ function MemberRoleEditor({
   selected,
   blocked,
   isSelfLastAdmin,
+  inactive,
   saving,
   onSelect,
   onSave,
@@ -46,6 +53,7 @@ function MemberRoleEditor({
   selected: string;
   blocked: boolean;
   isSelfLastAdmin: boolean;
+  inactive: boolean;
   saving: boolean;
   onSelect: (role: string) => void;
   onSave: () => void;
@@ -57,9 +65,13 @@ function MemberRoleEditor({
         label="نقش"
         value={selected}
         onChange={(e) => onSelect(e.target.value)}
-        disabled={isSelfLastAdmin}
+        disabled={isSelfLastAdmin || inactive}
         helperText={
-          isSelfLastAdmin ? "شما آخرین مدیر هستید؛ تغییر نقش خودتان غیرفعال است." : " "
+          inactive
+            ? "عضو غیرفعال است."
+            : isSelfLastAdmin
+              ? "شما آخرین مدیر هستید؛ تغییر نقش خودتان غیرفعال است."
+              : " "
         }
         sx={{ minWidth: 160 }}
         size="small"
@@ -76,7 +88,9 @@ function MemberRoleEditor({
       </TextField>
       <Button
         variant="contained"
-        disabled={blocked || isSelfLastAdmin || selected === member.role || saving}
+        disabled={
+          blocked || isSelfLastAdmin || inactive || selected === member.role || saving
+        }
         onClick={onSave}
       >
         ذخیره نقش
@@ -93,6 +107,22 @@ export function MembersPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
 
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createEmail, setCreateEmail] = useState("");
+  const [createName, setCreateName] = useState("");
+  const [createRole, setCreateRole] = useState<string>("sales");
+  const [createPassword, setCreatePassword] = useState("");
+  const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
+
+  const [resetTarget, setResetTarget] = useState<Member | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetRevealed, setResetRevealed] = useState<string | null>(null);
+
+  const patchAction = useMemo(() => createIdempotentAction("members.patch"), []);
+  const createAction = useMemo(() => createIdempotentAction("members.create"), []);
+  const resetAction = useMemo(() => createIdempotentAction("members.reset_password"), []);
+  const deactivateAction = useMemo(() => createIdempotentAction("members.deactivate"), []);
+
   const meQuery = useQuery({
     queryKey: queryKeys.me(),
     queryFn: () => apiFetch<MeResponse>("/api/v1/me"),
@@ -107,13 +137,87 @@ export function MembersPage() {
   const currentUserId = meQuery.data?.user.id ?? "";
 
   const patchMutation = useMutation({
-    mutationFn: async ({ memberId, nextRole }: { memberId: string; nextRole: string }) => {
+    mutationFn: async ({ memberId, body }: { memberId: string; body: Record<string, unknown> }) => {
+      patchAction.begin();
+      const req = patchAction.buildRequest(body);
       return apiFetch(`/api/v1/tenants/${tenantId}/members/${memberId}`, {
         method: "PATCH",
-        body: JSON.stringify({ role: nextRole }),
+        headers: req.headers,
+        body: JSON.stringify(req.body),
       });
     },
     onSuccess: async () => {
+      patchAction.clear();
+      setFormError(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) });
+    },
+    onError: (err) => {
+      setFormError(mapApiError(err));
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async () => {
+      createAction.begin();
+      const req = createAction.buildRequest({
+        email: createEmail.trim(),
+        display_name: createName.trim(),
+        role: createRole,
+        initial_password: createPassword,
+      });
+      return apiFetch<Member>(`/api/v1/tenants/${tenantId}/members`, {
+        method: "POST",
+        headers: req.headers,
+        body: JSON.stringify(req.body),
+      });
+    },
+    onSuccess: async () => {
+      createAction.clear();
+      setRevealedPassword(createPassword);
+      setCreatePassword("");
+      setCreateEmail("");
+      setCreateName("");
+      setFormError(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) });
+    },
+    onError: (err) => {
+      setFormError(mapApiError(err));
+    },
+  });
+
+  const resetMutation = useMutation({
+    mutationFn: async (memberId: string) => {
+      resetAction.begin();
+      const req = resetAction.buildRequest({ new_password: resetPassword });
+      return apiFetch(`/api/v1/tenants/${tenantId}/members/${memberId}/reset-password`, {
+        method: "POST",
+        headers: req.headers,
+        body: JSON.stringify(req.body),
+      });
+    },
+    onSuccess: () => {
+      resetAction.clear();
+      setResetRevealed(resetPassword);
+      setResetPassword("");
+      setFormError(null);
+    },
+    onError: (err) => {
+      setFormError(mapApiError(err));
+    },
+  });
+
+  const deactivateMutation = useMutation({
+    mutationFn: async (memberId: string) => {
+      deactivateAction.begin();
+      const req = deactivateAction.buildRequest({ is_active: false });
+      return apiFetch(`/api/v1/tenants/${tenantId}/members/${memberId}`, {
+        method: "PATCH",
+        headers: req.headers,
+        body: JSON.stringify(req.body),
+      });
+    },
+    onSuccess: async () => {
+      deactivateAction.clear();
       setFormError(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) });
     },
@@ -127,9 +231,23 @@ export function MembersPage() {
     [membersQuery.data],
   );
   const adminCount = useMemo(
-    () => members.filter((m) => m.role === "admin").length,
+    () => members.filter((m) => m.role === "admin" && m.is_active !== false).length,
     [members],
   );
+
+  function closeCreateDialog() {
+    setCreateOpen(false);
+    setRevealedPassword(null);
+    setCreatePassword("");
+    createAction.clear();
+  }
+
+  function closeResetDialog() {
+    setResetTarget(null);
+    setResetRevealed(null);
+    setResetPassword("");
+    resetAction.clear();
+  }
 
   if (role !== "admin") {
     return (
@@ -161,6 +279,7 @@ export function MembersPage() {
   }
 
   function editorProps(member: Member) {
+    const inactive = member.is_active === false;
     const selected = draftRoles[member.id] ?? member.role;
     const blocked =
       member.user_id === currentUserId && isLastAdminDemotion(members, member.id, selected);
@@ -171,12 +290,13 @@ export function MembersPage() {
       selected,
       blocked,
       isSelfLastAdmin,
+      inactive,
       saving: savingId === member.id,
       onSelect: (next: string) => setDraftRoles((prev) => ({ ...prev, [member.id]: next })),
       onSave: () => {
         setSavingId(member.id);
         void patchMutation
-          .mutateAsync({ memberId: member.id, nextRole: selected })
+          .mutateAsync({ memberId: member.id, body: { role: selected } })
           .catch(() => undefined)
           .finally(() => setSavingId(null));
       },
@@ -191,6 +311,7 @@ export function MembersPage() {
         <Box>
           <Typography sx={{ fontWeight: 600 }}>
             {m.display_name ?? m.email ?? m.user_id}
+            {m.is_active === false ? " (غیرفعال)" : ""}
           </Typography>
           {m.email ? (
             <Typography variant="body2" color="text.secondary" dir="ltr">
@@ -207,13 +328,56 @@ export function MembersPage() {
     },
     {
       id: "actions",
-      header: "تغییر نقش",
-      render: (m) => <MemberRoleEditor {...editorProps(m)} />,
+      header: "مدیریت",
+      render: (m) => {
+        const props = editorProps(m);
+        const isSelf = m.user_id === currentUserId;
+        return (
+          <Stack spacing={1}>
+            <MemberRoleEditor {...props} />
+            <Stack direction="row" spacing={1} flexWrap="wrap">
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={m.is_active === false}
+                onClick={() => {
+                  setResetTarget(m);
+                  setResetRevealed(null);
+                  setResetPassword("");
+                }}
+              >
+                بازنشانی رمز
+              </Button>
+              <Button
+                size="small"
+                color="warning"
+                variant="outlined"
+                disabled={m.is_active === false || (isSelf && adminCount <= 1)}
+                onClick={() => void deactivateMutation.mutateAsync(m.id).catch(() => undefined)}
+              >
+                غیرفعال‌سازی
+              </Button>
+            </Stack>
+          </Stack>
+        );
+      },
     },
   ];
 
+  async function onCreateSubmit(event: FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    await createMutation.mutateAsync();
+  }
+
   return (
     <TenantShell title="اعضای سازمان">
+      <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
+        <Button variant="contained" onClick={() => setCreateOpen(true)}>
+          عضو جدید
+        </Button>
+      </Stack>
+
       <Alert severity="info" sx={{ mb: 2 }} role="status">
         آخرین مدیر فعال سازمان را نمی‌توان به نقش دیگر تغییر داد. این محدودیت هم در رابط و هم در
         سرور اعمال می‌شود.
@@ -232,6 +396,7 @@ export function MembersPage() {
         emptyMessage="عضوی یافت نشد."
         renderMobileRow={(m) => {
           const props = editorProps(m);
+          const isSelf = m.user_id === currentUserId;
           return (
             <Stack
               spacing={1.5}
@@ -241,6 +406,7 @@ export function MembersPage() {
                 <Box sx={{ minWidth: 0 }}>
                   <Typography sx={{ fontWeight: 600 }}>
                     {m.display_name ?? m.email ?? m.user_id}
+                    {m.is_active === false ? " (غیرفعال)" : ""}
                   </Typography>
                   {m.email ? (
                     <Typography variant="body2" color="text.secondary" dir="ltr">
@@ -251,10 +417,138 @@ export function MembersPage() {
                 <RoleChip role={m.role} />
               </Stack>
               <MemberRoleEditor {...props} />
+              <Stack direction="row" spacing={1}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={m.is_active === false}
+                  onClick={() => {
+                    setResetTarget(m);
+                    setResetRevealed(null);
+                    setResetPassword("");
+                  }}
+                >
+                  بازنشانی رمز
+                </Button>
+                <Button
+                  size="small"
+                  color="warning"
+                  variant="outlined"
+                  disabled={m.is_active === false || (isSelf && adminCount <= 1)}
+                  onClick={() => void deactivateMutation.mutateAsync(m.id).catch(() => undefined)}
+                >
+                  غیرفعال‌سازی
+                </Button>
+              </Stack>
             </Stack>
           );
         }}
       />
+
+      <Dialog open={createOpen} onClose={closeCreateDialog} fullWidth maxWidth="sm">
+        <form onSubmit={(e) => void onCreateSubmit(e)}>
+          <DialogTitle>عضو جدید</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              {revealedPassword ? (
+                <Alert severity="success">
+                  رمز موقت (فقط یک‌بار نمایش داده می‌شود):{" "}
+                  <Box component="span" dir="ltr" sx={{ fontFamily: "monospace" }}>
+                    {revealedPassword}
+                  </Box>
+                </Alert>
+              ) : null}
+              <TextField
+                label="ایمیل"
+                type="email"
+                required
+                value={createEmail}
+                onChange={(e) => setCreateEmail(e.target.value)}
+                disabled={Boolean(revealedPassword)}
+                dir="ltr"
+              />
+              <TextField
+                label="نام نمایشی"
+                required
+                value={createName}
+                onChange={(e) => setCreateName(e.target.value)}
+                disabled={Boolean(revealedPassword)}
+              />
+              <TextField
+                select
+                label="نقش"
+                value={createRole}
+                onChange={(e) => setCreateRole(e.target.value)}
+                disabled={Boolean(revealedPassword)}
+              >
+                {ROLES.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+              {!revealedPassword ? (
+                <TextField
+                  label="رمز اولیه"
+                  type="password"
+                  required
+                  value={createPassword}
+                  onChange={(e) => setCreatePassword(e.target.value)}
+                  helperText="حداقل ۸ کاراکتر با حروف بزرگ و کوچک، رقم و نماد"
+                  dir="ltr"
+                />
+              ) : null}
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={closeCreateDialog}>{revealedPassword ? "بستن" : "انصراف"}</Button>
+            {!revealedPassword ? (
+              <Button type="submit" variant="contained" disabled={createMutation.isPending}>
+                ایجاد
+              </Button>
+            ) : null}
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      <Dialog open={resetTarget !== null} onClose={closeResetDialog} fullWidth maxWidth="sm">
+        <DialogTitle>بازنشانی رمز</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {resetRevealed ? (
+              <Alert severity="success">
+                رمز موقت جدید (فقط یک‌بار):{" "}
+                <Box component="span" dir="ltr" sx={{ fontFamily: "monospace" }}>
+                  {resetRevealed}
+                </Box>
+              </Alert>
+            ) : (
+              <TextField
+                label="رمز موقت جدید"
+                type="password"
+                required
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                dir="ltr"
+              />
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeResetDialog}>{resetRevealed ? "بستن" : "انصراف"}</Button>
+          {!resetRevealed && resetTarget ? (
+            <Button
+              variant="contained"
+              disabled={resetMutation.isPending}
+              onClick={() =>
+                void resetMutation.mutateAsync(resetTarget.id).catch(() => undefined)
+              }
+            >
+              بازنشانی
+            </Button>
+          ) : null}
+        </DialogActions>
+      </Dialog>
     </TenantShell>
   );
 }

@@ -10,6 +10,7 @@ import {
   Typography,
   useTheme,
 } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { loginUrl } from "../../shared/api";
 import { transition } from "../../theme/shape";
 
@@ -38,64 +39,87 @@ const FEATURES = [
 
 function DashboardPreview() {
   const theme = useTheme();
-  const bar = theme.palette.mode === "light" ? theme.palette.primary.main : theme.palette.primary.main;
+  const bar = theme.palette.primary.main;
+  const paper = theme.palette.background.paper;
   const muted = theme.palette.divider;
   return (
     <Box
       aria-hidden
       sx={{
         width: "100%",
-        maxWidth: 420,
+        maxWidth: 440,
         mx: "auto",
         p: 2,
         borderRadius: 3,
         border: 1,
         borderColor: "divider",
-        bgcolor: "background.paper",
+        bgcolor: paper,
         boxShadow: (t) => (t.palette.mode === "light" ? 2 : 3),
         transform: { md: "rotate(-1.5deg)" },
       }}
     >
+      <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, mb: 1, display: "block" }}>
+        داشبورد نمونه
+      </Typography>
       <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
-        {[0.9, 0.65, 0.45, 0.7].map((h, i) => (
+        {["سفارش", "ارسال", "رزرو", "کمبود"].map((label, i) => (
           <Box
-            key={i}
+            key={label}
             sx={{
               flex: 1,
-              height: 56,
+              p: 1,
               borderRadius: 1.5,
-              bgcolor: i === 0 ? `${bar}18` : "action.hover",
               border: 1,
               borderColor: muted,
-              position: "relative",
-              overflow: "hidden",
-              "&::after": {
-                content: '""',
-                position: "absolute",
-                bottom: 8,
-                insetInline: 8,
-                height: 6,
+              bgcolor: i === 0 ? `${bar}14` : "action.hover",
+            }}
+          >
+            <Typography variant="caption" color="text.secondary" display="block">
+              {label}
+            </Typography>
+            <Box
+              sx={{
+                mt: 0.75,
+                height: 8,
                 borderRadius: 1,
                 bgcolor: i === 0 ? bar : muted,
-                opacity: h,
-              },
-            }}
-          />
+                width: `${[90, 65, 45, 70][i]}%`,
+              }}
+            />
+          </Box>
         ))}
       </Stack>
-      <Box sx={{ display: "grid", gap: 0.75 }}>
-        {[0.95, 0.7, 0.55, 0.8].map((w, i) => (
+      <Box sx={{ display: "grid", gap: 0.75, mb: 1.5 }}>
+        {[0.95, 0.7, 0.55, 0.8, 0.4].map((w, i) => (
           <Box
             key={i}
             sx={{
-              height: 10,
+              height: 8,
               width: `${w * 100}%`,
               borderRadius: 1,
-              bgcolor: muted,
+              bgcolor: i % 2 === 0 ? `${bar}55` : muted,
             }}
           />
         ))}
       </Box>
+      <Stack spacing={0.75}>
+        {["#۱۲ · مشتری نمونه · ارسال‌شده", "#۱۱ · پخش آفتاب · رزروشده"].map((row) => (
+          <Box
+            key={row}
+            sx={{
+              px: 1,
+              py: 0.75,
+              borderRadius: 1,
+              border: 1,
+              borderColor: muted,
+              typography: "caption",
+              color: "text.secondary",
+            }}
+          >
+            {row}
+          </Box>
+        ))}
+      </Stack>
     </Box>
   );
 }
@@ -106,6 +130,8 @@ export function HomePage() {
       component="main"
       sx={{
         minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
         bgcolor: "background.default",
         position: "relative",
         overflow: "hidden",
@@ -119,37 +145,10 @@ export function HomePage() {
                linear-gradient(165deg, ${theme.palette.background.default} 0%, ${theme.palette.background.paper} 100%)`,
       }}
     >
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          width: 280,
-          height: 280,
-          borderRadius: "50%",
-          border: 1,
-          borderColor: "divider",
-          top: -80,
-          insetInlineEnd: -60,
-          opacity: 0.5,
-        }}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          width: 160,
-          height: 160,
-          borderRadius: 4,
-          border: 1,
-          borderColor: "divider",
-          bottom: 120,
-          insetInlineStart: -40,
-          opacity: 0.35,
-          transform: "rotate(18deg)",
-        }}
-      />
-
-      <Container maxWidth="lg" sx={{ position: "relative", py: { xs: 6, md: 10 } }}>
+      <Container
+        maxWidth="lg"
+        sx={{ position: "relative", py: { xs: 6, md: 10 }, flex: 1 }}
+      >
         <Box
           sx={{
             display: "grid",
@@ -182,10 +181,11 @@ export function HomePage() {
                   window.location.href = loginUrl();
                 }}
               >
-                ورود
+                ورود به سامانه
               </Button>
               <Button
-                href="#features"
+                component={RouterLink}
+                to="/features"
                 variant="outlined"
                 size="large"
                 sx={{ fontWeight: 600 }}
@@ -250,7 +250,7 @@ export function HomePage() {
           borderTop: 1,
           borderColor: "divider",
           py: 2.5,
-          mt: 2,
+          mt: "auto",
           bgcolor: "background.paper",
         }}
       >

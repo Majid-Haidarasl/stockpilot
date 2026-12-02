@@ -49,6 +49,9 @@ export type Customer = {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  address_line: string | null;
+  city: string | null;
+  postal_code: string | null;
   version: number;
 };
 
@@ -100,6 +103,7 @@ export type Order = {
   id: string;
   tenant_id: string;
   customer_id: string;
+  order_number: number;
   status: string;
   version: number;
   lines: OrderLine[];
@@ -115,6 +119,7 @@ export type OrderListItem = {
   id: string;
   tenant_id: string;
   customer_id: string;
+  order_number: number;
   status: string;
   version: number;
   created_at?: string | null;
@@ -137,9 +142,32 @@ export type DashboardLowStock = {
   stock_warning_threshold: number;
 };
 
+export type DashboardPrevious = {
+  order_count: number;
+  shipped_total: MoneyOut;
+};
+
+export type DashboardOrdersOverTimePoint = {
+  day: string;
+  count: number;
+};
+
+export type DashboardRecentOrder = {
+  id: string;
+  order_number: number;
+  customer_name: string;
+  status: string;
+  total: MoneyOut;
+  created_at: string;
+};
+
 export type Dashboard = {
   order_counts_by_status: Record<string, number>;
+  order_count: number;
   shipped_total: MoneyOut;
+  previous: DashboardPrevious;
+  orders_over_time: DashboardOrdersOverTimePoint[];
+  recent_orders: DashboardRecentOrder[];
   low_stock: DashboardLowStock[];
   range_from: string;
   range_to: string;
@@ -149,6 +177,7 @@ export type Member = {
   id: string;
   user_id: string;
   role: "admin" | "sales" | "warehouse" | "viewer";
+  is_active?: boolean;
   email?: string | null;
   display_name?: string | null;
 };
