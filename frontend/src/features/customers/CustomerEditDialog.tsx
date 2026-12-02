@@ -14,6 +14,7 @@ import { apiFetch, mapApiError, type Customer } from "../../shared/api";
 import { isApiProblemError } from "../../shared/api/problem";
 import { queryKeys } from "../../shared/query/keys";
 import { ErrorState } from "../../shared/ui";
+import { useActionKey } from "../../shared/mutations/useActionKey";
 
 type CustomerEditDialogProps = {
   open: boolean;
@@ -60,25 +61,29 @@ export function CustomerEditDialog({
     return undefined;
   }, [open, customer]);
 
+  const saveKey = useActionKey();
   const mutation = useMutation({
     mutationFn: async () => {
       if (!customer) throw new Error("مشتری انتخاب نشده است.");
+      const payload = {
+        expected_version: expectedVersion,
+        name: name.trim(),
+        phone: phone.trim() || null,
+        address_line: addressLine.trim() || null,
+        city: city.trim() || null,
+        postal_code: postalCode.trim() || null,
+      };
       return apiFetch<Customer>(
         `/api/v1/tenants/${tenantId}/customers/${customer.id}`,
         {
           method: "PATCH",
-          body: JSON.stringify({
-            expected_version: expectedVersion,
-            name: name.trim(),
-            phone: phone.trim() || null,
-            address_line: addressLine.trim() || null,
-            city: city.trim() || null,
-            postal_code: postalCode.trim() || null,
-          }),
+          headers: { "Idempotency-Key": saveKey.keyFor({ id: customer.id, ...payload }) },
+          body: JSON.stringify(payload),
         },
       );
     },
     onSuccess: async () => {
+      saveKey.reset();
       setFormError(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.customers(tenantId) });
       onClose();

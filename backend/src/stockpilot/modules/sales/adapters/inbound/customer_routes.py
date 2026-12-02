@@ -6,11 +6,12 @@ import re
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field, field_validator
 
 from stockpilot.modules.access.public import ActorContext, require_actor, require_csrf
 from stockpilot.modules.sales.adapters.outbound.customer_repo import CustomerRepository
+from stockpilot.platform.http.idempotent import IdempotencyGate, invalid_key, missing_key_problem
 from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.uow import UnitOfWork
 
@@ -142,10 +143,27 @@ def create_customer(
     body: CreateCustomerBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CustomerOut | Any:
     if not actor.can_manage_customers():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
     with UnitOfWork(user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value) as uow:
+        gate = IdempotencyGate(
+            uow.connection,
+            tenant_id=tenant_id,
+            user_id=actor.user_id,
+            operation="customer.create",
+            key=idempotency_key,
+            method="POST",
+            path=f"/api/v1/tenants/{tenant_id}/customers",
+            body=body.model_dump(mode="json"),
+        )
+        early = gate.begin()
+        if early is not None:
+            return early
         repo = CustomerRepository(uow.connection)
         row = repo.create_customer(
             tenant_id=tenant_id,
@@ -164,7 +182,7 @@ def create_customer(
             entity_id=UUID(str(row["id"])),
             payload={"name": body.name},
         )
-    return _to_out(row)
+        return gate.respond(status=201, body=_to_out(row).model_dump(mode="json"))
 
 
 @router.patch("/api/v1/tenants/{tenant_id}/customers/{customer_id}")
@@ -174,10 +192,27 @@ def patch_customer(
     body: PatchCustomerBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> CustomerOut | Any:
     if not actor.can_manage_customers():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
     with UnitOfWork(user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value) as uow:
+        gate = IdempotencyGate(
+            uow.connection,
+            tenant_id=tenant_id,
+            user_id=actor.user_id,
+            operation="customer.patch",
+            key=idempotency_key,
+            method="PATCH",
+            path=f"/api/v1/tenants/{tenant_id}/customers/{customer_id}",
+            body=body.model_dump(mode="json", exclude_unset=True),
+        )
+        early = gate.begin()
+        if early is not None:
+            return early
         repo = CustomerRepository(uow.connection)
         result = repo.update_customer(
             tenant_id=tenant_id,
@@ -205,4 +240,4 @@ def patch_customer(
             entity_id=customer_id,
             payload={"expected_version": body.expected_version},
         )
-    return _to_out(result)
+        return gate.respond(status=200, body=_to_out(result).model_dump(mode="json"))

@@ -13,12 +13,14 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
 from stockpilot.platform.heartbeats.store import fetch_outbox_lag
+from stockpilot.platform.observability.logging import configure_logging
 from stockpilot.platform.observability.ops_metrics import (
     KNOWN_SERVICES,
     apply_scrape_snapshot,
     mark_scrape_failure,
     render_ops_metrics,
 )
+from stockpilot.platform.observability.tracing import configure_tracing
 
 logger = logging.getLogger("stockpilot.ops_exporter")
 
@@ -109,7 +111,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    configure_logging("ops-exporter")
+    configure_tracing("stockpilot-ops-exporter")
     port = int(os.environ.get("STOCKPILOT_OPS_EXPORTER_PORT", str(DEFAULT_PORT)))
     interval = float(
         os.environ.get("STOCKPILOT_OPS_EXPORTER_INTERVAL_SECONDS", str(DEFAULT_INTERVAL))

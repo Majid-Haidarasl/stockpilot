@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, Field
 
 from stockpilot.modules.access.public import ActorContext, Role, require_actor, require_csrf
 from stockpilot.modules.catalog.adapters.inbound.image_routes import primary_thumbnail_url
 from stockpilot.modules.catalog.adapters.outbound.repo import CatalogRepository
+from stockpilot.platform.http.idempotent import IdempotencyGate, invalid_key, missing_key_problem
 from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.uow import UnitOfWork
 
@@ -105,6 +106,7 @@ def create_product(
     body: CreateProductBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ProductOut | Any:
     if actor.role == Role.VIEWER or actor.role == Role.WAREHOUSE:
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
@@ -121,11 +123,27 @@ def create_product(
             title="Forbidden",
             detail="Only admin can set stock warning threshold",
         )
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
 
     try:
         with UnitOfWork(
             user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value
         ) as uow:
+            gate = IdempotencyGate(
+                uow.connection,
+                tenant_id=tenant_id,
+                user_id=actor.user_id,
+                operation="product.create",
+                key=idempotency_key,
+                method="POST",
+                path=f"/api/v1/tenants/{tenant_id}/products",
+                body=body.model_dump(mode="json"),
+            )
+            early = gate.begin()
+            if early is not None:
+                return early
             repo = CatalogRepository(uow.connection)
             row = repo.create_product(
                 tenant_id=tenant_id,
@@ -142,13 +160,13 @@ def create_product(
                 entity_id=UUID(str(row["id"])),
                 payload={"sku": body.sku},
             )
+            return gate.respond(status=201, body=_to_out(row).model_dump(mode="json"))
     except Exception:
         return problem(
             status=409,
             code="SKU_CONFLICT",
             title="SKU already exists in this organization",
         )
-    return _to_out(row)
 
 
 @router.patch("/api/v1/tenants/{tenant_id}/products/{product_id}")
@@ -158,6 +176,7 @@ def patch_product(
     body: PatchProductBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> ProductOut | Any:
     if actor.role == Role.VIEWER:
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
@@ -179,8 +198,24 @@ def patch_product(
         if not isinstance(parsed, int):
             return parsed
         price = parsed
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
 
     with UnitOfWork(user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value) as uow:
+        gate = IdempotencyGate(
+            uow.connection,
+            tenant_id=tenant_id,
+            user_id=actor.user_id,
+            operation="product.patch",
+            key=idempotency_key,
+            method="PATCH",
+            path=f"/api/v1/tenants/{tenant_id}/products/{product_id}",
+            body=body.model_dump(mode="json", exclude_unset=True),
+        )
+        early = gate.begin()
+        if early is not None:
+            return early
         repo = CatalogRepository(uow.connection)
         result = repo.update_product(
             tenant_id=tenant_id,
@@ -207,4 +242,4 @@ def patch_product(
             entity_id=product_id,
             payload={"expected_version": body.expected_version},
         )
-    return _to_out(result)
+        return gate.respond(status=200, body=_to_out(result).model_dump(mode="json"))

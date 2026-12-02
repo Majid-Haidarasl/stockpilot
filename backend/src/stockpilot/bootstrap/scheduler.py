@@ -23,6 +23,8 @@ from sqlalchemy.engine import Connection, Engine
 from stockpilot.modules.sales.adapters.outbound.order_cycle import OrderCycleService
 from stockpilot.modules.sales.adapters.outbound.order_repo import OrderRepository
 from stockpilot.platform.heartbeats.store import fetch_outbox_lag, upsert_heartbeat
+from stockpilot.platform.observability.logging import configure_logging
+from stockpilot.platform.observability.tracing import configure_tracing
 from stockpilot.platform.persistence.session_roles import SESSION_ROLE_SCHEDULER
 from stockpilot.platform.persistence.uow import UnitOfWork
 from stockpilot.platform.settings import get_settings
@@ -205,7 +207,8 @@ def run_tick(
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    configure_logging("scheduler")
+    configure_tracing("stockpilot-scheduler")
     settings = get_settings()
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     interval = settings.scheduler_interval_seconds

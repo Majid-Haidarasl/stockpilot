@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from stockpilot.platform.observability.tracing import current_traceparent
+
 
 def enqueue(
     conn: Connection,
@@ -23,6 +25,8 @@ def enqueue(
     event_id: UUID | None = None,
 ) -> UUID:
     eid = event_id or uuid4()
+    # Carry the producing request's trace context to the worker (spec §21.1).
+    trace_value = trace_id or current_traceparent()
     conn.execute(
         text(
             """
@@ -43,7 +47,7 @@ def enqueue(
             "aggregate_type": aggregate_type,
             "aggregate_id": str(aggregate_id),
             "payload": json.dumps(payload),
-            "trace_id": trace_id,
+            "trace_id": trace_value,
         },
     )
     return eid

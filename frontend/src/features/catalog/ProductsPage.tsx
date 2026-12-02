@@ -27,6 +27,7 @@ import {
 } from "../../shared/ui";
 import { ProductImagesDialog } from "./ProductImagesDialog";
 import { filterProductsBySearch } from "./productsFilter";
+import { useActionKey } from "../../shared/mutations/useActionKey";
 
 export function ProductsPage() {
   const { tenantId = "" } = useParams();
@@ -55,19 +56,23 @@ export function ProductsPage() {
   );
   const showStockChips = inventoryQuery.isSuccess;
 
+  const createKey = useActionKey();
   const createMutation = useMutation({
     mutationFn: async () => {
+      const payload = {
+        sku,
+        title,
+        unit_price_rial: price,
+        is_active: true,
+      };
       await apiFetch(`/api/v1/tenants/${tenantId}/products`, {
         method: "POST",
-        body: JSON.stringify({
-          sku,
-          title,
-          unit_price_rial: price,
-          is_active: true,
-        }),
+        headers: { "Idempotency-Key": createKey.keyFor(payload) },
+        body: JSON.stringify(payload),
       });
     },
     onSuccess: async () => {
+      createKey.reset();
       setSku("");
       setTitle("");
       setPrice("");

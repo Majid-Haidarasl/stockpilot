@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from idem_client import IdemClient
 from sqlalchemy import create_engine
 
 from stockpilot.bootstrap.app import create_app
@@ -52,7 +53,7 @@ def _client(actor: ActorContext) -> TestClient:
     app = create_app()
     app.dependency_overrides[require_actor] = lambda: actor
     app.dependency_overrides[require_csrf] = lambda: None
-    return TestClient(app)
+    return IdemClient(app)
 
 
 def test_patch_customer_happy_path() -> None:

@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     scheduler_heartbeat_stale_seconds: float = Field(
         default=180.0, alias="STOCKPILOT_SCHEDULER_HEARTBEAT_STALE_SECONDS"
     )
+    rate_limit_per_minute: int = Field(
+        default=60,
+        alias="STOCKPILOT_RATE_LIMIT_PER_MINUTE",
+        description="Mutating requests per session per minute; 0 disables (spec 15.2).",
+    )
     media_dir: str = Field(
         default="/var/lib/stockpilot/media",
         alias="STOCKPILOT_MEDIA_DIR",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from celery.exceptions import MaxRetriesExceededError, Reject
+from opentelemetry.trace import SpanKind
 
 from stockpilot.bootstrap.celery_app import celery_app
 from stockpilot.modules.notifications.adapters.inbound.hang import maybe_hang_after_commit
@@ -13,6 +14,8 @@ from stockpilot.modules.notifications.adapters.outbound.consume_service import (
     record_final_failure,
 )
 from stockpilot.modules.notifications.application.errors import PermanentConsumeError
+from stockpilot.platform.observability.context import tenant_id_var
+from stockpilot.platform.observability.tracing import start_span
 from stockpilot.platform.outbox.consume_backoff import consume_backoff_seconds
 from stockpilot.platform.outbox.mapping import ORDER_LIFECYCLE_TASK
 
@@ -27,7 +30,26 @@ _MAX_RETRIES = 4
     acks_late=True,
 )
 def deliver_order_lifecycle_event(self: Any, envelope: dict[str, Any]) -> dict[str, Any]:
-    """Process envelope; ack only after Inbox commit or durable failed_jobs insert."""
+    """Process envelope; ack only after Inbox commit or durable failed_jobs insert.
+
+    The consumer span continues the producer trace from ``envelope["traceparent"]``
+    so API, relay and worker logs share one trace_id (spec §21.1).
+    """
+    traceparent = envelope.get("traceparent") if isinstance(envelope, dict) else None
+    tenant = str(envelope.get("tenant_id")) if isinstance(envelope, dict) else None
+    tenant_token = tenant_id_var.set(tenant)
+    try:
+        with start_span(
+            "consume order_lifecycle",
+            traceparent=str(traceparent) if traceparent else None,
+            kind=SpanKind.CONSUMER,
+        ):
+            return _deliver(self, envelope)
+    finally:
+        tenant_id_var.reset(tenant_token)
+
+
+def _deliver(self: Any, envelope: dict[str, Any]) -> dict[str, Any]:
     attempt = int(getattr(self.request, "retries", 0)) + 1
     try:
         if not isinstance(envelope, dict):

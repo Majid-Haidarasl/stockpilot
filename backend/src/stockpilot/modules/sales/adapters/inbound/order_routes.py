@@ -32,6 +32,7 @@ from stockpilot.modules.sales.domain.order import (
     OrderNotEditable,
     TooManyOrderLines,
 )
+from stockpilot.platform.http.idempotent import IdempotencyGate, invalid_key, missing_key_problem
 from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.idempotency import (
     IdempotencyInProgress,
@@ -265,10 +266,25 @@ def create_order(
     _: Annotated[Any, Depends(require_csrf)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> OrderOut | Any:
-    _ = idempotency_key  # Hook for T11 idempotency store
     if not actor.can_edit_draft_orders():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
     with UnitOfWork(user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value) as uow:
+        gate = IdempotencyGate(
+            uow.connection,
+            tenant_id=tenant_id,
+            user_id=actor.user_id,
+            operation="order.create",
+            key=idempotency_key,
+            method="POST",
+            path=f"/api/v1/tenants/{tenant_id}/orders",
+            body=body.model_dump(mode="json"),
+        )
+        early = gate.begin()
+        if early is not None:
+            return early
         orders = OrderRepository(uow.connection)
         if not orders.customer_exists(tenant_id, body.customer_id):
             return problem(status=404, code="NOT_FOUND", title="Customer not found")
@@ -293,8 +309,8 @@ def create_order(
             },
         )
         saved = orders.get_order(tenant_id, order.id)
-    assert saved is not None
-    return _order_out(saved)
+        assert saved is not None
+        return gate.respond(status=201, body=_order_out(saved).model_dump(mode="json"))
 
 
 @router.get("/api/v1/tenants/{tenant_id}/orders/{order_id}")
@@ -338,10 +354,25 @@ def patch_order(
     _: Annotated[Any, Depends(require_csrf)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> OrderOut | Any:
-    _ = idempotency_key  # Hook for T11 idempotency store
     if not actor.can_edit_draft_orders():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
     with UnitOfWork(user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value) as uow:
+        gate = IdempotencyGate(
+            uow.connection,
+            tenant_id=tenant_id,
+            user_id=actor.user_id,
+            operation="order.patch",
+            key=idempotency_key,
+            method="PATCH",
+            path=f"/api/v1/tenants/{tenant_id}/orders/{order_id}",
+            body=body.model_dump(mode="json", exclude_unset=True),
+        )
+        early = gate.begin()
+        if early is not None:
+            return early
         orders = OrderRepository(uow.connection)
         order = orders.get_order(tenant_id, order_id)
         if order is None:
@@ -385,8 +416,8 @@ def patch_order(
             },
         )
         saved = orders.get_order(tenant_id, order.id)
-    assert saved is not None
-    return _order_out(saved)
+        assert saved is not None
+        return gate.respond(status=200, body=_order_out(saved).model_dump(mode="json"))
 
 
 def _cycle_response(result: Any) -> OrderOut | Any:

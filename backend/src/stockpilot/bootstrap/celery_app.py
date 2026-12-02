@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 
 from celery import Celery
-from celery.signals import worker_ready
+from celery.signals import setup_logging, worker_ready
 
 from stockpilot.platform.outbox.mapping import ORDER_LIFECYCLE_TASK
 
@@ -60,6 +60,18 @@ def _start_idle_worker_heartbeat(**_kwargs: object) -> None:
 
 
 worker_ready.connect(_start_idle_worker_heartbeat)
+
+
+def _configure_worker_logging(**_kwargs: object) -> None:
+    """Use StockPilot JSON logs instead of Celery's default text handler."""
+    from stockpilot.platform.observability.logging import configure_logging
+    from stockpilot.platform.observability.tracing import configure_tracing
+
+    configure_logging("worker")
+    configure_tracing("stockpilot-worker")
+
+
+setup_logging.connect(_configure_worker_logging)
 
 
 # Re-export mapped name for discoverability / tests.

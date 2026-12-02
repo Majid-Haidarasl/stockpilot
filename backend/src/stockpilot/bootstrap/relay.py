@@ -12,6 +12,8 @@ from datetime import timedelta
 from sqlalchemy import Engine, create_engine
 
 from stockpilot.platform.heartbeats.store import upsert_heartbeat
+from stockpilot.platform.observability.logging import configure_logging
+from stockpilot.platform.observability.tracing import configure_tracing
 from stockpilot.platform.outbox.claim import (
     ClaimedOutboxRow,
     claim_batch,
@@ -136,7 +138,8 @@ def run_once(
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    configure_logging("relay")
+    configure_tracing("stockpilot-relay")
     settings = get_settings()
     broker_url = os.environ.get("STOCKPILOT_CELERY_BROKER_URL")
     if not broker_url:

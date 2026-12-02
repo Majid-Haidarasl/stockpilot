@@ -17,6 +17,7 @@ import {
 } from "../../shared/ui";
 import { CustomerEditDialog } from "./CustomerEditDialog";
 import { filterCustomersBySearch } from "./customersFilter";
+import { useActionKey } from "../../shared/mutations/useActionKey";
 
 export function CustomersPage() {
   const { tenantId = "" } = useParams();
@@ -36,20 +37,24 @@ export function CustomersPage() {
     enabled: Boolean(tenantId),
   });
 
+  const createKey = useActionKey();
   const createMutation = useMutation({
     mutationFn: async () => {
+      const payload = {
+        name,
+        phone: phone || null,
+        address_line: addressLine || null,
+        city: city || null,
+        postal_code: postalCode || null,
+      };
       await apiFetch(`/api/v1/tenants/${tenantId}/customers`, {
         method: "POST",
-        body: JSON.stringify({
-          name,
-          phone: phone || null,
-          address_line: addressLine || null,
-          city: city || null,
-          postal_code: postalCode || null,
-        }),
+        headers: { "Idempotency-Key": createKey.keyFor(payload) },
+        body: JSON.stringify(payload),
       });
     },
     onSuccess: async () => {
+      createKey.reset();
       setName("");
       setPhone("");
       setAddressLine("");

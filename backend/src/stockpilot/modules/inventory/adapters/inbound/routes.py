@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, Field
 
 from stockpilot.modules.access.public import ActorContext, require_actor, require_csrf
@@ -23,6 +23,7 @@ from stockpilot.modules.inventory.domain.models import (
     InvalidQuantity,
     StockInvariantViolation,
 )
+from stockpilot.platform.http.idempotent import IdempotencyGate, invalid_key, missing_key_problem
 from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.uow import UnitOfWork
 
@@ -159,6 +160,7 @@ def create_receipt(
     body: ReceiptBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> InventoryItemOut | Any:
     if not actor.can_manage_inventory():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
@@ -166,11 +168,27 @@ def create_receipt(
         product_uuid = UUID(body.product_id)
     except ValueError:
         return problem(status=422, code="INVALID_PRODUCT", title="Invalid product id")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
 
     try:
         with UnitOfWork(
             user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value
         ) as uow:
+            gate = IdempotencyGate(
+                uow.connection,
+                tenant_id=tenant_id,
+                user_id=actor.user_id,
+                operation="inventory.receipt",
+                key=idempotency_key,
+                method="POST",
+                path=f"/api/v1/tenants/{tenant_id}/inventory/receipts",
+                body=body.model_dump(mode="json"),
+            )
+            early = gate.begin()
+            if early is not None:
+                return early
             repo = InventoryRepository(uow.connection)
             StockMovements(repo).receive(
                 ReceiveStock(
@@ -183,13 +201,12 @@ def create_receipt(
                 )
             )
             rows = repo.list_positions(tenant_id)
+            match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
+            if match is None:
+                return problem(status=500, code="INTERNAL", title="Position missing after receipt")
+            return gate.respond(status=201, body=_position_out(match).model_dump(mode="json"))
     except _MOVEMENT_ERRORS as exc:
         return _movement_problem(exc, kind="Receipt")
-
-    match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
-    if match is None:
-        return problem(status=500, code="INTERNAL", title="Position missing after receipt")
-    return _position_out(match)
 
 
 @router.post("/api/v1/tenants/{tenant_id}/inventory/adjustments", status_code=201)
@@ -198,6 +215,7 @@ def create_adjustment(
     body: AdjustmentBody,
     actor: Annotated[ActorContext, Depends(require_actor)],
     _: Annotated[Any, Depends(require_csrf)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> InventoryItemOut | Any:
     if not actor.can_manage_inventory():
         return problem(status=403, code="FORBIDDEN", title="Forbidden")
@@ -207,11 +225,27 @@ def create_adjustment(
         product_uuid = UUID(body.product_id)
     except ValueError:
         return problem(status=422, code="INVALID_PRODUCT", title="Invalid product id")
+    if invalid_key(idempotency_key):
+        return missing_key_problem()
+    assert idempotency_key is not None
 
     try:
         with UnitOfWork(
             user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value
         ) as uow:
+            gate = IdempotencyGate(
+                uow.connection,
+                tenant_id=tenant_id,
+                user_id=actor.user_id,
+                operation="inventory.adjustment",
+                key=idempotency_key,
+                method="POST",
+                path=f"/api/v1/tenants/{tenant_id}/inventory/adjustments",
+                body=body.model_dump(mode="json"),
+            )
+            early = gate.begin()
+            if early is not None:
+                return early
             repo = InventoryRepository(uow.connection)
             StockMovements(repo).adjust(
                 AdjustStock(
@@ -225,10 +259,11 @@ def create_adjustment(
                 )
             )
             rows = repo.list_positions(tenant_id)
+            match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
+            if match is None:
+                return problem(
+                    status=500, code="INTERNAL", title="Position missing after adjustment"
+                )
+            return gate.respond(status=201, body=_position_out(match).model_dump(mode="json"))
     except _MOVEMENT_ERRORS as exc:
         return _movement_problem(exc, kind="Adjustment")
-
-    match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
-    if match is None:
-        return problem(status=500, code="INTERNAL", title="Position missing after adjustment")
-    return _position_out(match)

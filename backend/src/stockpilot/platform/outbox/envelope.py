@@ -6,11 +6,28 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+_HEX = frozenset("0123456789abcdef")
+
+
+def _is_traceparent(value: str) -> bool:
+    parts = value.split("-")
+    return (
+        len(parts) == 4
+        and [len(p) for p in parts] == [2, 32, 16, 2]
+        and all(set(p) <= _HEX for p in parts)
+    )
+
 
 def build_traceparent(trace_id: str | None) -> str | None:
-    """Build a W3C traceparent when a 32-hex trace id is available."""
+    """Return a W3C traceparent for the stored outbox trace value.
+
+    ``outbox.trace_id`` holds the producer's full ``traceparent`` (preferred) or a
+    legacy 32-hex trace id.
+    """
     if not trace_id:
         return None
+    if _is_traceparent(trace_id.lower()):
+        return trace_id.lower()
     cleaned = trace_id.replace("-", "").lower()
     if len(cleaned) == 32 and all(c in "0123456789abcdef" for c in cleaned):
         return f"00-{cleaned}-0000000000000001-01"

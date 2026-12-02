@@ -1,14 +1,24 @@
+# Docker log rotation (spec 21.1): bounded json-file logs so dev disks never fill up.
+x-dev-logging: &dev-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *dev-logging
     ports:
       - "${POSTGRES_HOST_PORT:-5432}:5432"
 
   keycloak:
+    logging: *dev-logging
     ports:
       - "${KEYCLOAK_HOST_PORT:-8180}:8080"
       - "${KEYCLOAK_MGMT_HOST_PORT:-9000}:9000"
 
   rabbitmq:
+    logging: *dev-logging
     # Management UI localhost-only — not public.
     ports:
       - "127.0.0.1:${RABBITMQ_MGMT_HOST_PORT:-15672}:15672"
@@ -19,6 +29,7 @@ services:
       - ./backend/src:/app/src:ro
 
   api:
+    logging: *dev-logging
     ports:
       - "${API_HOST_PORT:-8200}:8000"
       # Do NOT publish 8001 (internal metrics) to the host.
@@ -28,30 +39,37 @@ services:
     command: ["uvicorn", "stockpilot.bootstrap.app:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
   prometheus:
+    logging: *dev-logging
     ports:
       - "${PROMETHEUS_HOST_PORT:-9090}:9090"
 
   grafana:
+    logging: *dev-logging
     ports:
       - "${GRAFANA_HOST_PORT:-8300}:3000"
 
   alertmanager:
+    logging: *dev-logging
     ports:
       - "${ALERTMANAGER_HOST_PORT:-8301}:9093"
 
   relay:
+    logging: *dev-logging
     volumes:
       - ./backend/src:/app/src:ro
 
   worker:
+    logging: *dev-logging
     volumes:
       - ./backend/src:/app/src:ro
 
   scheduler:
+    logging: *dev-logging
     volumes:
       - ./backend/src:/app/src:ro
 
   frontend-dev:
+    logging: *dev-logging
     ports:
       - "${FRONTEND_HOST_PORT:-5173}:5173"
     volumes:

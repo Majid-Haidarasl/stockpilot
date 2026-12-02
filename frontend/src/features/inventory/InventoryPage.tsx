@@ -29,6 +29,7 @@ import {
   type DataTableColumn,
 } from "../../shared/ui";
 import { canWriteInventory, INVENTORY_WRITE_DENIED_MESSAGE } from "./inventoryPermissions";
+import { useActionKey } from "../../shared/mutations/useActionKey";
 
 export function InventoryPage() {
   const { tenantId = "" } = useParams();
@@ -69,33 +70,39 @@ export function InventoryPage() {
     }
   }, [productsQuery.data]);
 
+  const saveKey = useActionKey();
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!canWrite) {
         throw new Error(INVENTORY_WRITE_DENIED_MESSAGE);
       }
       if (mode === "receipt") {
+        const payload = {
+          product_id: productId,
+          quantity: Number(quantity),
+          reference,
+        };
         await apiFetch(`/api/v1/tenants/${tenantId}/inventory/receipts`, {
           method: "POST",
-          body: JSON.stringify({
-            product_id: productId,
-            quantity: Number(quantity),
-            reference,
-          }),
+          headers: { "Idempotency-Key": saveKey.keyFor({ mode, ...payload }) },
+          body: JSON.stringify(payload),
         });
       } else {
+        const payload = {
+          product_id: productId,
+          quantity: Number(quantity),
+          reason,
+          reference: reference || null,
+        };
         await apiFetch(`/api/v1/tenants/${tenantId}/inventory/adjustments`, {
           method: "POST",
-          body: JSON.stringify({
-            product_id: productId,
-            quantity: Number(quantity),
-            reason,
-            reference: reference || null,
-          }),
+          headers: { "Idempotency-Key": saveKey.keyFor({ mode, ...payload }) },
+          body: JSON.stringify(payload),
         });
       }
     },
     onSuccess: async () => {
+      saveKey.reset();
       setQuantity("");
       setReference("");
       setReason("");
