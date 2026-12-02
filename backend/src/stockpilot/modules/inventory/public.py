@@ -117,3 +117,7 @@ class InventoryCommands(Protocol):
     def consume(self, command: ConsumeStock) -> None:
         """Consume allocated stock on ship. Does not commit."""
         ...
+
+    def reservation_id_for_order(self, tenant_id: UUID, order_id: UUID) -> UUID | None:
+        """Return the reservation id linked to an order, if any (read only)."""
+        ...

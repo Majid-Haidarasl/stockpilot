@@ -38,6 +38,9 @@ class SqlInventoryCommands:
     def __init__(self, conn: Connection) -> None:
         self._repo = InventoryRepository(conn)
 
+    def reservation_id_for_order(self, tenant_id: UUID, order_id: UUID) -> UUID | None:
+        return self._repo.get_reservation_id_by_order(tenant_id, order_id)
+
     def reserve_all(self, command: ReserveStock) -> UUID:
         items = self._validated_items(command.items)
         # Lock positions in stable product_id order; missing position = zero available.

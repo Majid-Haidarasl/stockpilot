@@ -15,6 +15,12 @@ from stockpilot.modules.access.adapters.outbound.keycloak_admin import (
     get_keycloak_user_admin,
 )
 from stockpilot.modules.access.adapters.outbound.repo import AccessRepository
+from stockpilot.modules.access.application.membership_policy import (
+    LastAdmin,
+    SelfRoleChange,
+    check_last_admin,
+    check_role_change,
+)
 from stockpilot.modules.access.domain.models import ActorContext, Role
 from stockpilot.platform.http.problems import problem
 from stockpilot.platform.persistence.idempotency import (
@@ -109,13 +115,14 @@ def _guard_last_admin(
     new_role: Role | None,
     new_active: bool | None,
 ) -> Any | None:
-    if target["role"] != Role.ADMIN.value:
-        return None
-    demoting = new_role is not None and new_role != Role.ADMIN
-    deactivating = new_active is False
-    if not demoting and not deactivating:
-        return None
-    if repo.count_admins(tenant_id) <= 1:
+    try:
+        check_last_admin(
+            target_role=str(target["role"]),
+            new_role=new_role,
+            new_active=new_active,
+            count_admins=lambda: repo.count_admins(tenant_id),
+        )
+    except LastAdmin:
         return _last_admin_problem()
     return None
 
@@ -355,8 +362,19 @@ def patch_member(
         if target is None:
             return problem(status=404, code="NOT_FOUND", title="یافت نشد")
 
-        if new_role is not None and new_role.value != target["role"]:
-            if str(target["user_id"]) == str(actor.user_id):
+        try:
+            role_changes = check_role_change(
+                actor_user_id=str(actor.user_id),
+                target_user_id=str(target["user_id"]),
+                target_role=str(target["role"]),
+                new_role=new_role,
+            )
+            self_change = False
+        except SelfRoleChange:
+            role_changes = True
+            self_change = True
+        if role_changes:
+            if self_change:
                 store.complete(
                     tenant_id=tenant_id,
                     user_id=actor.user_id,

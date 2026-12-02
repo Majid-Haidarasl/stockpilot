@@ -10,6 +10,14 @@ from pydantic import BaseModel, Field
 
 from stockpilot.modules.access.public import ActorContext, require_actor, require_csrf
 from stockpilot.modules.inventory.adapters.outbound.repo import InventoryRepository
+from stockpilot.modules.inventory.application.stock_movements import (
+    AdjustStock,
+    MovementReferenceReused,
+    NoPositionForNegativeAdjustment,
+    ReceiveStock,
+    StockMovements,
+    StockProductNotFound,
+)
 from stockpilot.modules.inventory.domain.models import (
     DEFAULT_WAREHOUSE,
     InvalidQuantity,
@@ -118,6 +126,33 @@ def list_movements(
     ]
 
 
+def _movement_problem(exc: Exception, *, kind: str) -> Any:
+    if isinstance(exc, StockProductNotFound):
+        return problem(status=404, code="NOT_FOUND", title="Not found")
+    if isinstance(exc, MovementReferenceReused):
+        return problem(
+            status=409,
+            code="IDEMPOTENCY_KEY_REUSED",
+            title=f"{kind} reference already used",
+        )
+    if isinstance(exc, NoPositionForNegativeAdjustment):
+        return problem(
+            status=409,
+            code="STOCK_INVARIANT",
+            title="برای این کالا هنوز موقعیت موجودی وجود ندارد. ابتدا رسید ثبت کنید.",
+        )
+    return problem(status=409, code="STOCK_INVARIANT", title=str(exc))
+
+
+_MOVEMENT_ERRORS = (
+    StockProductNotFound,
+    MovementReferenceReused,
+    NoPositionForNegativeAdjustment,
+    InvalidQuantity,
+    StockInvariantViolation,
+)
+
+
 @router.post("/api/v1/tenants/{tenant_id}/inventory/receipts", status_code=201)
 def create_receipt(
     tenant_id: UUID,
@@ -137,42 +172,19 @@ def create_receipt(
             user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value
         ) as uow:
             repo = InventoryRepository(uow.connection)
-            if not repo.product_exists(tenant_id, product_uuid):
-                return problem(status=404, code="NOT_FOUND", title="Not found")
-            if repo.movement_exists(tenant_id, body.reference.strip()):
-                return problem(
-                    status=409,
-                    code="IDEMPOTENCY_KEY_REUSED",
-                    title="Receipt reference already used",
+            StockMovements(repo).receive(
+                ReceiveStock(
+                    tenant_id=tenant_id,
+                    product_id=product_uuid,
+                    quantity=body.quantity,
+                    reference=body.reference,
+                    actor_user_id=actor.user_id,
+                    warehouse_code=body.warehouse_code,
                 )
-
-            position = repo.ensure_position_for_update(
-                tenant_id=tenant_id,
-                product_id=product_uuid,
-                warehouse_code=body.warehouse_code.strip() or DEFAULT_WAREHOUSE,
-            )
-            delta = position.apply_receipt(body.quantity)
-            repo.save_position(position)
-            repo.insert_movement(
-                tenant_id=tenant_id,
-                product_id=product_uuid,
-                physical_delta=delta,
-                reserved_delta=0,
-                reason="receipt",
-                reference=body.reference.strip(),
-                actor_user_id=actor.user_id,
-                warehouse_code=position.warehouse_code,
-            )
-            repo.write_audit(
-                tenant_id=tenant_id,
-                actor_user_id=actor.user_id,
-                action_type="inventory.receipt",
-                entity_id=position.id,
-                payload={"product_id": body.product_id, "quantity": body.quantity},
             )
             rows = repo.list_positions(tenant_id)
-    except (InvalidQuantity, StockInvariantViolation) as exc:
-        return problem(status=409, code="STOCK_INVARIANT", title=str(exc))
+    except _MOVEMENT_ERRORS as exc:
+        return _movement_problem(exc, kind="Receipt")
 
     match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
     if match is None:
@@ -201,55 +213,20 @@ def create_adjustment(
             user_id=actor.user_id, tenant_id=actor.tenant_id, role=actor.role.value
         ) as uow:
             repo = InventoryRepository(uow.connection)
-            if not repo.product_exists(tenant_id, product_uuid):
-                return problem(status=404, code="NOT_FOUND", title="Not found")
-            reference = body.reference.strip() if body.reference else None
-            if reference and repo.movement_exists(tenant_id, reference):
-                return problem(
-                    status=409,
-                    code="IDEMPOTENCY_KEY_REUSED",
-                    title="Adjustment reference already used",
-                )
-            position = repo.get_position_for_update(
-                tenant_id,
-                product_uuid,
-                body.warehouse_code.strip() or DEFAULT_WAREHOUSE,
-            )
-            if position is None:
-                if body.quantity < 0:
-                    return problem(
-                        status=409,
-                        code="STOCK_INVARIANT",
-                        title="برای این کالا هنوز موقعیت موجودی وجود ندارد. ابتدا رسید ثبت کنید.",
-                    )
-                position = repo.ensure_position_for_update(
+            StockMovements(repo).adjust(
+                AdjustStock(
                     tenant_id=tenant_id,
                     product_id=product_uuid,
-                    warehouse_code=body.warehouse_code.strip() or DEFAULT_WAREHOUSE,
+                    quantity=body.quantity,
+                    reason=body.reason,
+                    actor_user_id=actor.user_id,
+                    reference=body.reference,
+                    warehouse_code=body.warehouse_code,
                 )
-
-            delta = position.apply_adjustment(body.quantity)
-            repo.save_position(position)
-            repo.insert_movement(
-                tenant_id=tenant_id,
-                product_id=product_uuid,
-                physical_delta=delta,
-                reserved_delta=0,
-                reason=body.reason.strip(),
-                reference=reference,
-                actor_user_id=actor.user_id,
-                warehouse_code=position.warehouse_code,
-            )
-            repo.write_audit(
-                tenant_id=tenant_id,
-                actor_user_id=actor.user_id,
-                action_type="inventory.adjustment",
-                entity_id=position.id,
-                payload={"product_id": body.product_id, "quantity": body.quantity},
             )
             rows = repo.list_positions(tenant_id)
-    except (InvalidQuantity, StockInvariantViolation) as exc:
-        return problem(status=409, code="STOCK_INVARIANT", title=str(exc))
+    except _MOVEMENT_ERRORS as exc:
+        return _movement_problem(exc, kind="Adjustment")
 
     match = next((r for r in rows if str(r["product_id"]) == str(product_uuid)), None)
     if match is None:

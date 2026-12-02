@@ -17,6 +17,7 @@ RUN groupadd --system --gid 1000 app \
 
 FROM base AS deps
 COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
@@ -37,6 +38,8 @@ CMD ["uvicorn", "stockpilot.bootstrap.app:app", "--host", "0.0.0.0", "--port", "
 
 FROM base AS checks
 COPY pyproject.toml uv.lock README.md ./
+# Dependencies first (cached layer); the project itself is installed after sources.
+RUN uv sync --frozen --no-install-project
 COPY src ./src
 COPY alembic.ini ./
 COPY alembic ./alembic
