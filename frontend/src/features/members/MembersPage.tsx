@@ -12,7 +12,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FormEvent } from "react";
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiFetch, mapApiError, type MeResponse, type Member } from "../../shared/api";
@@ -30,6 +29,7 @@ import {
   TenantShell,
   type DataTableColumn,
 } from "../../shared/ui";
+import { CreateMemberDialog } from "./CreateMemberDialog";
 import { isLastAdminDemotion } from "./lastAdmin";
 
 const ROLES = [
@@ -108,18 +108,12 @@ export function MembersPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [createEmail, setCreateEmail] = useState("");
-  const [createName, setCreateName] = useState("");
-  const [createRole, setCreateRole] = useState<string>("sales");
-  const [createPassword, setCreatePassword] = useState("");
-  const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
 
   const [resetTarget, setResetTarget] = useState<Member | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [resetRevealed, setResetRevealed] = useState<string | null>(null);
 
   const patchAction = useMemo(() => createIdempotentAction("members.patch"), []);
-  const createAction = useMemo(() => createIdempotentAction("members.create"), []);
   const resetAction = useMemo(() => createIdempotentAction("members.reset_password"), []);
   const deactivateAction = useMemo(() => createIdempotentAction("members.deactivate"), []);
 
@@ -148,35 +142,6 @@ export function MembersPage() {
     },
     onSuccess: async () => {
       patchAction.clear();
-      setFormError(null);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) });
-    },
-    onError: (err) => {
-      setFormError(mapApiError(err));
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      createAction.begin();
-      const req = createAction.buildRequest({
-        email: createEmail.trim(),
-        display_name: createName.trim(),
-        role: createRole,
-        initial_password: createPassword,
-      });
-      return apiFetch<Member>(`/api/v1/tenants/${tenantId}/members`, {
-        method: "POST",
-        headers: req.headers,
-        body: JSON.stringify(req.body),
-      });
-    },
-    onSuccess: async () => {
-      createAction.clear();
-      setRevealedPassword(createPassword);
-      setCreatePassword("");
-      setCreateEmail("");
-      setCreateName("");
       setFormError(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) });
     },
@@ -234,13 +199,6 @@ export function MembersPage() {
     () => members.filter((m) => m.role === "admin" && m.is_active !== false).length,
     [members],
   );
-
-  function closeCreateDialog() {
-    setCreateOpen(false);
-    setRevealedPassword(null);
-    setCreatePassword("");
-    createAction.clear();
-  }
 
   function closeResetDialog() {
     setResetTarget(null);
@@ -364,12 +322,6 @@ export function MembersPage() {
     },
   ];
 
-  async function onCreateSubmit(event: FormEvent) {
-    event.preventDefault();
-    setFormError(null);
-    await createMutation.mutateAsync();
-  }
-
   return (
     <TenantShell title="اعضای سازمان">
       <Stack direction="row" justifyContent="flex-end" sx={{ mb: 2 }}>
@@ -445,71 +397,13 @@ export function MembersPage() {
         }}
       />
 
-      <Dialog open={createOpen} onClose={closeCreateDialog} fullWidth maxWidth="sm">
-        <form onSubmit={(e) => void onCreateSubmit(e)}>
-          <DialogTitle>عضو جدید</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              {revealedPassword ? (
-                <Alert severity="success">
-                  رمز موقت (فقط یک‌بار نمایش داده می‌شود):{" "}
-                  <Box component="span" dir="ltr" sx={{ fontFamily: "monospace" }}>
-                    {revealedPassword}
-                  </Box>
-                </Alert>
-              ) : null}
-              <TextField
-                label="ایمیل"
-                type="email"
-                required
-                value={createEmail}
-                onChange={(e) => setCreateEmail(e.target.value)}
-                disabled={Boolean(revealedPassword)}
-                dir="ltr"
-              />
-              <TextField
-                label="نام نمایشی"
-                required
-                value={createName}
-                onChange={(e) => setCreateName(e.target.value)}
-                disabled={Boolean(revealedPassword)}
-              />
-              <TextField
-                select
-                label="نقش"
-                value={createRole}
-                onChange={(e) => setCreateRole(e.target.value)}
-                disabled={Boolean(revealedPassword)}
-              >
-                {ROLES.map((opt) => (
-                  <MenuItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-              {!revealedPassword ? (
-                <TextField
-                  label="رمز اولیه"
-                  type="password"
-                  required
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  helperText="حداقل ۸ کاراکتر با حروف بزرگ و کوچک، رقم و نماد"
-                  dir="ltr"
-                />
-              ) : null}
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={closeCreateDialog}>{revealedPassword ? "بستن" : "انصراف"}</Button>
-            {!revealedPassword ? (
-              <Button type="submit" variant="contained" disabled={createMutation.isPending}>
-                ایجاد
-              </Button>
-            ) : null}
-          </DialogActions>
-        </form>
-      </Dialog>
+      <CreateMemberDialog
+        open={createOpen}
+        tenantId={tenantId}
+        roles={ROLES}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => void queryClient.invalidateQueries({ queryKey: queryKeys.members(tenantId) })}
+      />
 
       <Dialog open={resetTarget !== null} onClose={closeResetDialog} fullWidth maxWidth="sm">
         <DialogTitle>بازنشانی رمز</DialogTitle>
