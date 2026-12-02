@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router-dom";
+import { AuditLogPage } from "../features/audit/AuditLogPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { CustomersPage } from "../features/customers/CustomersPage";
 import { ProductsPage } from "../features/catalog/ProductsPage";
@@ -32,6 +33,7 @@ export function App() {
       <Route path="/t/:tenantId/orders/new" element={<DraftOrderPage />} />
       <Route path="/t/:tenantId/orders/:orderId" element={<OrderDetailPage />} />
       <Route path="/t/:tenantId/members" element={<MembersPage />} />
+      <Route path="/t/:tenantId/audit" element={<AuditLogPage />} />
       <Route path="/t/:tenantId/notifications" element={<NotificationsPage />} />
       <Route path="/t/:tenantId/*" element={<TenantNotFoundPage />} />
       <Route path="*" element={<NotFoundPage />} />

@@ -47,6 +47,7 @@ COPY tests ./tests
 RUN uv sync --frozen \
     && chown -R app:app /app
 ENV PATH="/app/.venv/bin:$PATH"
+ENV COVERAGE_FILE=/tmp/.coverage
 USER app
 WORKDIR /app
-CMD ["bash", "-c", "python -m stockpilot.bootstrap.ensure_test_db && python -m stockpilot.bootstrap.ensure_rabbitmq_test_vhost && ruff check src tests && ruff format --check src tests && mypy && lint-imports && alembic upgrade head && python -m stockpilot.bootstrap.assert_schema_revision && pytest -q"]
+CMD ["bash", "-c", "python -m stockpilot.bootstrap.ensure_test_db && python -m stockpilot.bootstrap.ensure_rabbitmq_test_vhost && ruff check src tests && ruff format --check src tests && mypy && lint-imports && alembic upgrade head && python -m stockpilot.bootstrap.assert_schema_revision && pytest -q --cov --cov-report=term:skip-covered --cov-report=xml:/tmp/coverage.xml && coverage report --include='*/domain/*,*/application/*' --fail-under=${STOCKPILOT_CORE_COVERAGE_MIN:-85}"]

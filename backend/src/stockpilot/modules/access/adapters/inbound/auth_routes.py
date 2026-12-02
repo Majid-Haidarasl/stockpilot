@@ -9,7 +9,7 @@ from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode, urlparse
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from stockpilot.modules.access.adapters.inbound.deps import (
@@ -122,6 +122,7 @@ async def login_start(
 
 @router.get("/auth/callback")
 async def login_callback(
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     code: Annotated[str | None, Query()] = None,
     state: Annotated[str | None, Query()] = None,
@@ -180,6 +181,11 @@ async def login_callback(
             display_name=str(display_name) if display_name else None,
         )
         refresh = token.get("refresh_token")
+        # Session id rotation: a session cookie presented at login is revoked and a fresh
+        # random session id is always issued (prevents session fixation, spec §15.1).
+        previous = request.cookies.get(settings.session_cookie_name)
+        if previous:
+            repo.revoke_session_by_token_hash(hash_token(previous))
         repo.create_session(
             user_id=user_id,
             session_token_hash=hash_token(session_raw),

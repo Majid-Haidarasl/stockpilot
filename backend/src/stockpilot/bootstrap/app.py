@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from stockpilot.bootstrap.health import router as health_router
+from stockpilot.modules.access.adapters.inbound.audit_routes import router as audit_router
 from stockpilot.modules.access.adapters.inbound.auth_routes import router as auth_router
 from stockpilot.modules.access.adapters.inbound.member_routes import router as member_router
 from stockpilot.modules.catalog.adapters.inbound.image_routes import router as catalog_images_router
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(member_router)
+    app.include_router(audit_router)
     app.include_router(catalog_router)
     app.include_router(catalog_images_router)
     app.include_router(customer_router)

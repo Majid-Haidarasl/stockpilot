@@ -259,6 +259,33 @@ class AccessRepository:
             {"id": str(session_id)},
         )
 
+    def revoke_session_by_token_hash(self, token_hash: str) -> None:
+        """Revoke a pre-existing session presented at login (session fixation defence)."""
+        self._conn.execute(
+            text(
+                """
+                UPDATE access.sessions
+                SET revoked_at = now()
+                WHERE session_token_hash = :h AND revoked_at IS NULL
+                """
+            ),
+            {"h": token_hash},
+        )
+
+    def revoke_user_sessions(self, user_id: UUID) -> int:
+        """Revoke every active server session of a user (spec §15.1 sensitive events)."""
+        result = self._conn.execute(
+            text(
+                """
+                UPDATE access.sessions
+                SET revoked_at = now()
+                WHERE user_id = :user_id AND revoked_at IS NULL
+                """
+            ),
+            {"user_id": str(user_id)},
+        )
+        return int(result.rowcount or 0)
+
     def list_memberships_for_user(self, user_id: UUID) -> list[dict[str, Any]]:
         rows = (
             self._conn.execute(

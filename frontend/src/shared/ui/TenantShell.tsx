@@ -9,6 +9,7 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import WarehouseOutlinedIcon from "@mui/icons-material/WarehouseOutlined";
 import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
+import ManageSearchOutlinedIcon from "@mui/icons-material/ManageSearchOutlined";
 import {
   AppBar,
   Badge,
@@ -155,6 +156,11 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
       to: `/t/${tenantId}/members`,
       label: "اعضا",
       icon: <GroupOutlinedIcon fontSize="small" />,
+    });
+    orgNav.push({
+      to: `/t/${tenantId}/audit`,
+      label: "گزارش ممیزی",
+      icon: <ManageSearchOutlinedIcon fontSize="small" />,
     });
   }
 

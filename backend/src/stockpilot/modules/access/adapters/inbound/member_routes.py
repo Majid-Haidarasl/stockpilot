@@ -421,6 +421,8 @@ def patch_member(
                 entity_id=member_id,
                 payload={"role": new_role.value},
             )
+            # Privilege change: force the member to sign in again (spec §15.1).
+            repo.revoke_user_sessions(UUID(str(target["user_id"])))
 
         currently_active = bool(target.get("is_active", True))
         if body.is_active is not None and bool(body.is_active) != currently_active:
@@ -437,6 +439,7 @@ def patch_member(
                     entity_id=member_id,
                     payload={},
                 )
+                repo.revoke_user_sessions(UUID(str(target["user_id"])))
 
         out = _member_out(
             {
@@ -549,6 +552,8 @@ def reset_member_password(
             entity_id=member_id,
             payload={"user_id": str(target["user_id"])},
         )
+        # Credentials changed: every existing session of that user is revoked.
+        repo.revoke_user_sessions(UUID(str(target["user_id"])))
         out = {"status": "ok", "membership_id": str(member_id)}
         store.complete(
             tenant_id=tenant_id,

@@ -19,6 +19,13 @@ export const queryKeys = {
   dashboard: (tenantId: string, from: string, to: string) =>
     ["tenant", tenantId, "dashboard", from, to] as const,
   members: (tenantId: string) => ["tenant", tenantId, "members"] as const,
+  auditLog: (
+    tenantId: string,
+    page: number,
+    pageSize: number,
+    actionType: string,
+    entityType: string,
+  ) => ["tenant", tenantId, "audit-log", page, pageSize, actionType, entityType] as const,
   notifications: (
     tenantId: string,
     unreadOnly: boolean,
