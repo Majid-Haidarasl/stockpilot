@@ -126,6 +126,7 @@ Full diagrams (modules, order transaction, outbox, tenant isolation, deployment)
 | HTTP API (conventions, endpoints, errors) | [docs/api/README.md](docs/api/README.md) · machine-readable [frontend/openapi.json](frontend/openapi.json) |
 | Product language, roles, order lifecycle | [docs/product/](docs/product/README.md) |
 | Runbooks | [docs/runbooks/](docs/runbooks/README.md): deploy, backup/restore, queue outage, worker stop, database slowness, data corruption, secret rotation |
+| Demo script (10 min) | [docs/demo-script.md](docs/demo-script.md) |
 | Status and evidence | [docs/tasks/STATUS.md](docs/tasks/STATUS.md) · [docs/reports/final-evidence.md](docs/reports/final-evidence.md) |
 | Agent / engineering brief | [AGENTS.md](AGENTS.md) |
 
@@ -248,6 +249,7 @@ $D --profile test run --rm --build frontend-checks
 | API | [docs/api/README.md](docs/api/README.md) |
 | زبان محصول، نقش‌ها، چرخهٔ سفارش | [docs/product/](docs/product/README.md) |
 | راهنمای عملیات (Runbook) | [docs/runbooks/](docs/runbooks/README.md) |
+| اسکریپت دمو (۱۰ دقیقه) | [docs/demo-script.md](docs/demo-script.md) |
 | وضعیت و شواهد | [docs/tasks/STATUS.md](docs/tasks/STATUS.md) · [docs/reports/final-evidence.md](docs/reports/final-evidence.md) |
 
 </div>

@@ -104,6 +104,7 @@ docker compose -p stockpilot-restore stop
 ### Behaviour notes
 
 - **Do not** replay `globals.sql` by default (roles already from init + `ensure-db-roles`). The restore container verifies expected role names from the snapshot file only.
+- After the data is restored, `restore.sh` sets `revoked_at` on every row of `access.sessions` that is still active, so no pre-restore login cookie works on the restored stack (spec §22). Users sign in again. <!-- PHASE-E -->
 - `pg_restore` without `--no-owner` / `--no-privileges` (restore container uses Postgres superuser **only** for restore).
 - Fresh `rabbitmq_data`. Unpublished Outbox drains via Relay.
 

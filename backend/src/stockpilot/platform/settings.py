@@ -54,6 +54,11 @@ class Settings(BaseSettings):
         default=5_242_880,
         alias="STOCKPILOT_IMAGE_MAX_BYTES",
     )
+    max_body_bytes: int = Field(
+        default=1_048_576,
+        alias="STOCKPILOT_MAX_BODY_BYTES",
+        description="Max request body for JSON commands (spec 15.2); uploads use image_max_bytes.",
+    )
     image_max_pixels: int = Field(
         default=24_000_000,
         alias="STOCKPILOT_IMAGE_MAX_PIXELS",

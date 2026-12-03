@@ -51,15 +51,17 @@ All errors are `application/problem+json`:
   "status": 409,
   "code": "INSUFFICIENT_STOCK",
   "detail": "…",
+  "instance": "/api/v1/orders/…/reserve",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
   "errors": [ { "…": "per-line or per-field detail when relevant" } ]
 }
 ```
 
-Clients should branch on `code`, not on `title` or `detail`.
+Clients should branch on `code`, not on `title` or `detail`. `instance` is the request path and `trace_id` matches the `X-Trace-ID` response header and the log lines, so quote it when reporting a problem. Framework-raised errors (401, 403, 404, 405, 422, 413) use the same shape, and the model (`ProblemDetails`) is part of the OpenAPI document with the 401/403/404/422 responses (plus 409/429 on writes) on every `/api/v1/` operation. <!-- PHASE-E -->
 
 | Status | `code` | Meaning |
 |---|---|---|
-| 401 | — | no valid session (log in again) |
+| 401 | `UNAUTHENTICATED` | no valid session (log in again) |
 | 403 | `FORBIDDEN` | member of the tenant but the role may not do this |
 | 404 | `NOT_FOUND` | missing, or belongs to another tenant |
 | 409 | `VERSION_CONFLICT` | `expected_version` is stale; reload and retry |
@@ -69,6 +71,7 @@ Clients should branch on `code`, not on `title` or `detail`.
 | 409 | `IMAGE_LIMIT_REACHED`, `IMAGE_DUPLICATE` | product image rules |
 | 409 | `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_IN_PROGRESS` | see above |
 | 422 | `VALIDATION_ERROR` | bad body, query or missing header; `errors[]` lists fields |
+| 413 | `PAYLOAD_TOO_LARGE` | body over `STOCKPILOT_MAX_BODY_BYTES` (default 1 MiB) for JSON, or over the image limit (plus 256 KiB multipart overhead) for uploads |
 | 429 | `RATE_LIMITED` | see above; honour `Retry-After` |
 | 502 | `KEYCLOAK_ERROR` | member admin call to Keycloak failed |
 

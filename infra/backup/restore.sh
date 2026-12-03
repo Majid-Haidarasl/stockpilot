@@ -68,6 +68,12 @@ pg_restore --clean --if-exists --dbname=stockpilot "${DUMP_ROOT}/stockpilot.dump
 echo "pg_restore keycloak (keep owners and privileges)"
 pg_restore --clean --if-exists --dbname=keycloak "${DUMP_ROOT}/keycloak.dump"
 
+# Spec 22: after a restore every old local session is invalid (a lost or stale session
+# must not become valid again). Users log in again; memberships and roles are restored.
+echo "session revocation: revoking restored sessions"
+psql -v ON_ERROR_STOP=1 -d stockpilot -Atqc \
+  "UPDATE access.sessions SET revoked_at = now() WHERE revoked_at IS NULL"
+
 echo "restoring media into ${STOCKPILOT_MEDIA_DIR}"
 MEDIA_SRC="$(find "$STAGING" -type d -path '*/var/lib/stockpilot/media' | head -n1 || true)"
 if [[ -z "$MEDIA_SRC" ]]; then

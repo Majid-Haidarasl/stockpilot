@@ -8,13 +8,13 @@ This report collects the measured evidence for the v1 delivery and states plainl
 
 | Check | Result | Where |
 |---|---|---|
-| Backend tests (pytest) | **327** passing; core domain + application coverage **89.9 %** (gate ≥ 85 %), overall 70.3 % | `backend-checks` image, CI job `backend-checks` |
+| Backend tests (pytest) | **339** passing; core domain + application coverage **89.7 %** (gate ≥ 85 %), overall 70.9 % | `backend-checks` image, CI job `backend-checks` |
 | Static checks | ruff (lint + format), mypy, Import Linter (module contracts) pass | same |
 | Frontend | eslint 0 errors, `tsc`, **116** Vitest tests in 43 files, OpenAPI drift check | CI job `frontend-checks` |
 | End to end | **9** Playwright scenarios (main path, cancel ×2, expire, isolation, org switch, viewer rights, notifications, members) in an isolated Compose project | CI job `e2e` |
 | Secret scan | Gitleaks: no leaks | CI job `gitleaks`, local `gitleaks.sh` |
 
-Test growth during the hardening phases: backend 257 → 327, frontend 94 → 116.
+Test growth during the hardening phases: backend 257 → 339, frontend 94 → 116.
 
 ## 2. Functional and safety evidence
 
@@ -72,8 +72,12 @@ README (English + Persian, Windows + Fedora) · [architecture diagrams](../archi
 4. **Load test is down-scaled** (see §3).
 5. **Restore drill script is PowerShell-only**; Linux users follow the manual steps in the runbooks.
 6. **Keycloak global logout policy** (back-channel) remains an open decision in ADR-004; do not claim instant cross-service logout.
-7. **Overall backend coverage is 70.3 %** (core 89.9 %); adapters and bootstrap are covered mainly by integration and e2e tests.
+7. **Overall backend coverage is 70.9 %** (core 89.7 %); adapters and bootstrap are covered mainly by integration and e2e tests.
 8. **Frontend:** a pre-existing peer-dependency conflict between `date-fns-jalali` and `@mui/x-date-pickers` requires `--force` when regenerating the lock file; mobile layouts are checked to not break but are not polished (desktop-first by decision).
 9. **Product images** are a deliberate extension beyond the original specification ([ADR-010](../architecture/decisions/ADR-010-product-images-extension.md)); member administration through Keycloak is a recorded deviation ([ADR-011](../architecture/decisions/ADR-011-admin-member-management.md)).
 
 The acceptance checklist (AGENTS.md §26) is walked item by item in Phase E; any item without evidence above is listed there as a gap rather than ticked.
+
+## 7. Phase E: specification re-read
+
+The specification was re-read section by section against the repository. Small gaps closed in this phase: every error (including framework 401/403/404/405/422) is `application/problem+json` with `instance` and `trace_id`; the error model and the 401/403/404/422 (and 409/429 on writes) responses are in the OpenAPI document; a request body limit (413 `PAYLOAD_TOO_LARGE`, `STOCKPILOT_MAX_BODY_BYTES`); `restore.sh` revokes all restored sessions (spec §22); a timed 10-minute [demo script](../demo-script.md). 12 new backend tests. Remaining gaps are listed in section 6 and in [STATUS.md](../tasks/STATUS.md). <!-- PHASE-E -->

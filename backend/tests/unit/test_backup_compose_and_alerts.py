@@ -83,3 +83,10 @@ def test_restic_env_example_has_placeholders_only() -> None:
     assert "replace_me" in example.lower() or "practice" in example.lower()
     # No obvious AWS key pattern
     assert not re.search(r"AKIA[0-9A-Z]{16}", example)
+
+
+def test_restore_revokes_restored_sessions() -> None:
+    restore_sh = (BACKUP_DIR / "restore.sh").read_text(encoding="utf-8")
+    assert "UPDATE access.sessions SET revoked_at" in restore_sh
+    # revocation happens after the databases are restored, before media
+    assert restore_sh.index("pg_restore --clean") < restore_sh.index("UPDATE access.sessions")

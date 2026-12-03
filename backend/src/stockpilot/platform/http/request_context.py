@@ -12,7 +12,11 @@ from fastapi import FastAPI, Request, Response
 from opentelemetry.trace import SpanKind
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from stockpilot.platform.observability.context import request_id_var, tenant_id_var
+from stockpilot.platform.observability.context import (
+    request_id_var,
+    request_path_var,
+    tenant_id_var,
+)
 from stockpilot.platform.observability.tracing import current_ids, start_span
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -36,6 +40,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         rid_token = request_id_var.set(request_id)
         match = _TENANT_IN_PATH.match(request.url.path)
         tenant_token = tenant_id_var.set(match.group(1).lower() if match else None)
+        path_token = request_path_var.set(request.url.path)
         started = time.perf_counter()
         try:
             with start_span(
@@ -70,6 +75,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         finally:
             request_id_var.reset(rid_token)
             tenant_id_var.reset(tenant_token)
+            request_path_var.reset(path_token)
 
 
 def setup_request_context(app: FastAPI) -> None:

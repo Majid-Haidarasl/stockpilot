@@ -18,6 +18,8 @@ from stockpilot.modules.notifications.adapters.inbound.routes import (
 from stockpilot.modules.sales.adapters.inbound.customer_routes import router as customer_router
 from stockpilot.modules.sales.adapters.inbound.dashboard_routes import router as dashboard_router
 from stockpilot.modules.sales.adapters.inbound.order_routes import router as order_router
+from stockpilot.platform.http.body_limit import BodyLimitMiddleware
+from stockpilot.platform.http.problems import install_problem_handlers, install_problem_openapi
 from stockpilot.platform.http.rate_limit import setup_rate_limit
 from stockpilot.platform.http.request_context import setup_request_context
 from stockpilot.platform.observability.http_metrics import setup_http_metrics
@@ -32,6 +34,14 @@ def create_app() -> FastAPI:
     configure_tracing("stockpilot-api")
     app = FastAPI(title="StockPilot API", version="1.0.0")
     app.state.settings = settings
+    install_problem_handlers(app)
+    install_problem_openapi(app)
+    # Innermost: reject oversized bodies before a route reads them.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        json_limit=settings.max_body_bytes,
+        upload_limit=settings.image_max_bytes,
+    )
     setup_rate_limit(
         app,
         per_minute=settings.rate_limit_per_minute,

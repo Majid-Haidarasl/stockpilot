@@ -31,13 +31,13 @@ Last updated: 2026-12-03. Latest CI: green on `main` (see the badge in the [READ
 | B | Green CI, application layer with module ports (ADR-012), `Idempotency-Key` on all commands, per-session rate limit, JSON logs + trace ids, audit-log API and page, coverage gate, session revocation on sensitive events, React Hook Form + Zod member form | Done |
 | C | Desktop-first redesign (indigo / cyan system, landing, features, login, shell, dashboard, states); before/after screenshots in [`docs/screenshots/`](../screenshots/README.md) | Done |
 | D | README (English + Persian, Windows + Fedora), architecture diagrams, API guide, runbooks, evidence, repo metadata | Done — this commit |
-| E | Re-read the specification, list gaps, final gate (full e2e) | Next |
+| E | Re-read the specification, close small gaps (problem+json everywhere with `instance`/`trace_id`, error model in OpenAPI, request body limit, session revocation on restore, demo script), final gate | Done — this commit |
 
 ## Numbers
 
 | Check | Value |
 |---|---|
-| Backend tests | 327 (core domain + application coverage gate ≥ 85 %, measured 89.9 %; overall 70.3 %) |
+| Backend tests | 339 (core domain + application coverage gate ≥ 85 %, measured 89.7 %; overall 70.9 %) |
 | Frontend tests | 116 in 43 files |
 | e2e (Playwright) | 9 scenarios, run in CI in an isolated Compose project |
 | Gitleaks | clean (CI job and local) |
@@ -49,6 +49,9 @@ Last updated: 2026-12-03. Latest CI: green on `main` (see the badge in the [READ
 - Backups were only exercised against the **practice** restic repository, not an independent off-host store.
 - Load test is a documented down-scale of the reference scenario (1,000 products, 10 tenants, same-host load generator).
 - The scripted restore drill is PowerShell (`infra/backup/restore-drill.ps1`); on Linux the equivalent manual commands are in [data-corruption.md](../runbooks/data-corruption.md) and [backup-restore.md](../runbooks/backup-restore.md).
+- No contract-test suite for adapters (`backend/tests/contracts`); adapters are covered by integration tests. <!-- PHASE-E -->
+- No PostgreSQL connection/lock or disk-space alerts: there is no exporter for them in the stack (the other §21 alerts exist).
+- Mobile layout is only guaranteed not to break at 390 px; it is not polished.
 - Keycloak back-channel / global instant logout policy is an open decision (ADR-004).
 
 Commits and pushes are done by the developer; reports of each phase are in `docs/reports/`.
