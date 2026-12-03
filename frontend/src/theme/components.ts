@@ -6,14 +6,19 @@ import { MOTION, RADIUS, SHADOWS, prefersReducedMotion, transition } from "./sha
 export function createComponentOverrides(mode: "light" | "dark"): Components<Theme> {
   const focusRing = "3px solid var(--sp-focus-ring)";
   const surfaces = SURFACES[mode];
-  const softShadow = mode === "light" ? SHADOWS.light[2] : SHADOWS.dark[2];
+  const softShadow = mode === "light" ? SHADOWS.light[1] : "none";
+  const headBg = mode === "light" ? "#F8F9FC" : "rgba(148, 163, 184, 0.06)";
 
   return {
     MuiCssBaseline: {
       styleOverrides: {
         ":root": {
-          "--sp-focus-ring": mode === "light" ? "#0369A1" : "#38BDF8",
-          "--sp-link": mode === "light" ? "#0369A1" : "#38BDF8",
+          "--sp-focus-ring": mode === "light" ? "#4F46E5" : "#A5B4FC",
+          "--sp-link": mode === "light" ? "#4338CA" : "#A5B4FC",
+          "--sp-brand-gradient":
+            mode === "light"
+              ? "linear-gradient(135deg, #4F46E5 0%, #0E7490 100%)"
+              : "linear-gradient(135deg, #6366F1 0%, #0891B2 100%)",
           "--sp-chrome": surfaces.chrome,
           "--sp-border-subtle": surfaces.borderSubtle,
           "--sp-nav-active-tint": surfaces.navActiveTint,
@@ -80,6 +85,13 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
         contained: {
           boxShadow: "none",
           "&:hover": { boxShadow: "none" },
+        },
+        containedPrimary: {
+          boxShadow: mode === "light" ? "0 1px 2px rgba(79, 70, 229, 0.25)" : "none",
+        },
+        sizeLarge: {
+          minHeight: 46,
+          paddingInline: 22,
         },
       },
     },
@@ -168,7 +180,11 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
       styleOverrides: {
         root: {
           "& .MuiTableCell-head": {
-            fontWeight: 700,
+            fontWeight: 600,
+            fontSize: "0.8rem",
+            color: surfaces.textSecondary,
+            backgroundColor: headBg,
+            whiteSpace: "nowrap",
           },
         },
       },
@@ -177,11 +193,9 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
       styleOverrides: {
         root: {
           transition: transition(["background-color"]),
-          "&:nth-of-type(even)": {
-            backgroundColor: mode === "light" ? "rgba(15, 23, 42, 0.02)" : "rgba(148, 163, 184, 0.04)",
-          },
-          "&:hover": {
-            backgroundColor: mode === "light" ? "rgba(15, 23, 42, 0.04)" : "rgba(148, 163, 184, 0.08)",
+          "&:last-of-type td": { borderBottom: 0 },
+          "&.MuiTableRow-hover:hover": {
+            backgroundColor: mode === "light" ? "rgba(79, 70, 229, 0.035)" : "rgba(165, 180, 252, 0.06)",
           },
         },
       },
@@ -189,7 +203,9 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
     MuiTableCell: {
       styleOverrides: {
         root: {
-          borderColor: "divider",
+          borderColor: surfaces.divider,
+          paddingTop: 10,
+          paddingBottom: 10,
         },
       },
     },
@@ -220,6 +236,8 @@ export function createComponentOverrides(mode: "light" | "dark"): Components<The
           transition: transition(["background-color", "color"]),
           "&.Mui-selected": {
             backgroundColor: surfaces.navActiveTint,
+            fontWeight: 600,
+            "& .MuiListItemText-primary": { fontWeight: 600 },
             "&:hover": {
               backgroundColor: surfaces.navActiveTint,
             },

@@ -1,5 +1,6 @@
 import {
   Box,
+  Paper,
   Skeleton,
   Stack,
   Table,
@@ -77,7 +78,7 @@ export function DataTable<T>({
       );
     }
     return (
-      <SectionCard>
+      <Paper variant="outlined" sx={{ borderRadius: 3, overflow: "hidden" }}>
         <TableContainer>
           <Table size="small" aria-busy="true">
             <TableHead>
@@ -103,7 +104,7 @@ export function DataTable<T>({
           </Table>
         </TableContainer>
         <LoadingState message="در حال بارگذاری…" />
-      </SectionCard>
+      </Paper>
     );
   }
   if (rows.length === 0) {
@@ -125,7 +126,7 @@ export function DataTable<T>({
   }
 
   return (
-    <SectionCard>
+    <Paper variant="outlined" sx={{ borderRadius: 3, overflow: "hidden" }}>
       <TableContainer sx={{ overflowX: "auto" }}>
         <Table size="small">
           <TableHead>
@@ -150,6 +151,6 @@ export function DataTable<T>({
           </TableBody>
         </Table>
       </TableContainer>
-    </SectionCard>
+    </Paper>
   );
 }

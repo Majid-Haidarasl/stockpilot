@@ -1,6 +1,10 @@
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
+import { Box, Button, Divider, Link, Paper, Stack, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { loginUrl } from "../../shared/api";
+import { BrandMark } from "../../shared/ui";
 
 const BULLETS = [
   "احراز هویت امن با Keycloak",
@@ -21,75 +25,69 @@ export function LoginPage() {
     >
       <Box
         sx={{
-          display: { xs: "flex", md: "flex" },
+          position: "relative",
+          overflow: "hidden",
+          display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          gap: 2,
+          justifyContent: "space-between",
+          gap: 4,
           p: { xs: 3, md: 6 },
-          color: "primary.contrastText",
-          background: (theme) =>
-            theme.palette.mode === "light"
-              ? `linear-gradient(145deg, ${theme.palette.primary.main} 0%, ${theme.palette.secondary.main} 100%)`
-              : `linear-gradient(145deg, #0F172A 0%, #0369A1 100%)`,
-          minHeight: { xs: 200, md: "100vh" },
+          color: "#fff",
+          background: "var(--sp-brand-gradient)",
+          minHeight: { xs: 220, md: "100vh" },
         }}
       >
-        <Typography component="p" variant="h3" sx={{ fontWeight: 800, m: 0, letterSpacing: "-0.02em" }}>
-          StockPilot
-        </Typography>
-        <Typography variant="h6" sx={{ opacity: 0.92, fontWeight: 500, maxWidth: 360 }}>
-          سامانه مدیریت سفارش و موجودی برای شرکت‌های پخش
-        </Typography>
-        <Stack spacing={1.25} sx={{ mt: 1, display: { xs: "none", sm: "flex" } }}>
-          {BULLETS.map((text) => (
-            <Stack key={text} direction="row" spacing={1} alignItems="flex-start">
-              <CheckCircleOutlineIcon fontSize="small" aria-hidden sx={{ mt: 0.25 }} />
-              <Typography variant="body2" sx={{ opacity: 0.95 }}>
-                {text}
-              </Typography>
-            </Stack>
-          ))}
-        </Stack>
         <Box
           aria-hidden
           sx={{
-            mt: { xs: 0, md: 4 },
-            display: { xs: "none", md: "block" },
-            width: 180,
-            height: 100,
-            borderRadius: 2,
-            border: "1px solid rgba(255,255,255,0.25)",
-            background:
-              "linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))",
+            position: "absolute",
+            inset: 0,
+            backgroundImage:
+              "radial-gradient(circle at 20% 110%, rgba(255,255,255,0.18) 0, transparent 45%), radial-gradient(circle at 100% 0%, rgba(255,255,255,0.12) 0, transparent 40%)",
           }}
         />
+        <Box sx={{ position: "relative" }}>
+          <BrandMark inverted size={34} />
+        </Box>
+        <Stack spacing={2.5} sx={{ position: "relative", maxWidth: 440 }}>
+          <Typography component="p" sx={{ fontWeight: 800, fontSize: { xs: "1.6rem", md: "2.2rem" }, lineHeight: 1.35 }}>
+            سامانه مدیریت سفارش و موجودی برای شرکت‌های پخش
+          </Typography>
+          <Stack spacing={1.5} sx={{ display: { xs: "none", sm: "flex" } }}>
+            {BULLETS.map((text) => (
+              <Stack key={text} direction="row" spacing={1.25} alignItems="center">
+                <CheckCircleRoundedIcon fontSize="small" aria-hidden sx={{ opacity: 0.95 }} />
+                <Typography sx={{ opacity: 0.95 }}>{text}</Typography>
+              </Stack>
+            ))}
+          </Stack>
+        </Stack>
+        <Typography variant="caption" sx={{ position: "relative", opacity: 0.8, display: { xs: "none", md: "block" } }}>
+          همهٔ زمان‌ها به وقت تهران · رابط کاملاً فارسی و راست‌به‌چپ
+        </Typography>
       </Box>
 
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          p: { xs: 3, sm: 4 },
-          backgroundImage: (theme) =>
-            theme.palette.mode === "light"
-              ? `radial-gradient(circle at top left, ${theme.palette.secondary.main}14, transparent 45%)`
-              : `radial-gradient(circle at top left, ${theme.palette.primary.main}18, transparent 45%)`,
-        }}
-      >
-        <Paper
-          variant="outlined"
-          sx={{
-            p: { xs: 3, sm: 4 },
-            width: "100%",
-            maxWidth: 420,
-            bgcolor: "background.paper",
-          }}
-        >
-          <Typography component="h1" variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", p: { xs: 3, sm: 5 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 }, width: "100%", maxWidth: 440, borderRadius: 4 }}>
+          <Box
+            aria-hidden
+            sx={(t) => ({
+              width: 48,
+              height: 48,
+              borderRadius: 3,
+              display: "grid",
+              placeItems: "center",
+              mb: 2.5,
+              color: "primary.main",
+              bgcolor: t.palette.mode === "light" ? "rgba(79,70,229,0.1)" : "rgba(165,180,252,0.16)",
+            })}
+          >
+            <LockOutlinedIcon />
+          </Box>
+          <Typography component="h1" variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
             ورود
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          <Typography color="text.secondary" sx={{ mb: 3.5, lineHeight: 1.8 }}>
             برای ادامه وارد حساب کاربری شوید. احراز هویت توسط Keycloak انجام می‌شود.
           </Typography>
           <Button
@@ -99,9 +97,23 @@ export function LoginPage() {
             onClick={() => {
               window.location.href = loginUrl();
             }}
+            sx={{ fontWeight: 700, py: 1.4 }}
           >
             ورود
           </Button>
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2, textAlign: "center" }}>
+            پس از ورود، سازمانی را که عضو آن هستید انتخاب می‌کنید.
+          </Typography>
+          <Divider sx={{ my: 3 }} />
+          <Link
+            component={RouterLink}
+            to="/"
+            variant="body2"
+            sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+          >
+            <ArrowForwardIcon fontSize="small" aria-hidden />
+            بازگشت به صفحهٔ اصلی
+          </Link>
         </Paper>
       </Box>
     </Box>

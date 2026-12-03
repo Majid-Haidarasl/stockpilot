@@ -5,9 +5,11 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import {
   Box,
   Button,
-  Chip,
+  Paper,
   Skeleton,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { AdapterDateFnsJalali } from "@mui/x-date-pickers/AdapterDateFnsJalali";
@@ -73,22 +75,34 @@ function DateRangeFields({
   const presets = useMemo(() => tehranDatePresets(), []);
   const fromDate = ymdToUtcNoon(fromYmd);
   const toDate = ymdToUtcNoon(toYmd);
+  const activePreset =
+    presets.find((p) => p.fromYmd === fromYmd && p.toYmd === toYmd)?.id ?? null;
 
   return (
     <LocalizationProvider dateAdapter={AdapterDateFnsJalali}>
-      <Stack spacing={1.25}>
-        <Stack direction="row" flexWrap="wrap" useFlexGap spacing={0.75}>
+      <Stack
+        direction={{ xs: "column", lg: "row" }}
+        spacing={2}
+        alignItems={{ lg: "flex-start" }}
+        justifyContent="space-between"
+      >
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          color="primary"
+          value={activePreset}
+          onChange={(_, id: DatePresetId | null) => {
+            if (id) onPreset(id);
+          }}
+          aria-label="بازه‌های آماده"
+          sx={{ flexWrap: "wrap", "& .MuiToggleButton-root": { px: 1.75, fontWeight: 600 } }}
+        >
           {presets.map((preset) => (
-            <Chip
-              key={preset.id}
-              label={preset.label}
-              size="small"
-              clickable
-              onClick={() => onPreset(preset.id)}
-              variant="outlined"
-            />
+            <ToggleButton key={preset.id} value={preset.id}>
+              {preset.label}
+            </ToggleButton>
           ))}
-        </Stack>
+        </ToggleButtonGroup>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap>
           <DatePicker
             label="از تاریخ (تهران)"
@@ -188,7 +202,10 @@ export function DashboardPage() {
   );
 
   return (
-    <TenantShell title="داشبورد" actions={dateActions}>
+    <TenantShell title="داشبورد" subtitle="نمای کلی سفارش‌ها و موجودی در بازهٔ انتخابی (به وقت تهران)">
+      <Paper variant="outlined" sx={{ p: 2, pb: 0.5, mb: 3, borderRadius: 3 }}>
+        {dateActions}
+      </Paper>
       {!rangeValid ? null : dashboardQuery.isPending ? (
         <DashboardSkeleton />
       ) : dashboardQuery.isError ? (
@@ -226,15 +243,15 @@ function DashboardBody({
     {
       id: "title",
       header: "کالا",
-      render: (row) => row.title,
-    },
-    {
-      id: "sku",
-      header: "کد",
       render: (row) => (
-        <Box component="span" dir="ltr" sx={{ display: "inline-block" }}>
-          {row.sku}
-        </Box>
+        <Stack spacing={0.25}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {row.title}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" dir="ltr" sx={{ alignSelf: "flex-start" }}>
+            {row.sku}
+          </Typography>
+        </Stack>
       ),
     },
     {
@@ -302,8 +319,8 @@ function DashboardBody({
       <Box
         sx={{
           display: "grid",
-          gap: 1.5,
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
+          gap: 2,
+          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(4, 1fr)" },
         }}
       >
         <StatCard
@@ -311,23 +328,28 @@ function DashboardBody({
           value={toPersianDigits(String(data.order_count))}
           hint={compareHint(data.order_count, data.previous.order_count)}
           icon={<ReceiptLongOutlinedIcon />}
+          tone="primary"
         />
         <StatCard
           label="جمع ارسال‌شده (ریال)"
           value={formatRial(data.shipped_total.amount)}
           hint={`دوره قبل: ${formatRial(data.previous.shipped_total.amount)}`}
           icon={<LocalShippingOutlinedIcon />}
+          tone="success"
         />
         <StatCard
           label="سفارش‌های رزروشده"
           value={toPersianDigits(String(reservedCount))}
           hint="در بازه انتخاب‌شده"
           icon={<LockOutlinedIcon />}
+          tone="warning"
         />
         <StatCard
           label="کمبود موجودی (فعلی)"
           value={toPersianDigits(String(lowStockCount))}
+          hint={lowStockCount > 0 ? "نیاز به سفارش مجدد" : "همه کالاها بالای آستانه"}
           icon={<Inventory2OutlinedIcon />}
+          tone={lowStockCount > 0 ? "error" : "secondary"}
         />
       </Box>
 
@@ -335,37 +357,43 @@ function DashboardBody({
         sx={{
           display: "grid",
           gap: 2,
-          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+          gridTemplateColumns: { xs: "1fr", lg: "7fr 5fr" },
           alignItems: "stretch",
         }}
       >
         <SectionCard>
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
-            تعداد سفارش‌ها بر اساس وضعیت
-          </Typography>
-          <StatusBarChart counts={counts} />
-        </SectionCard>
-
-        <SectionCard>
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
             روند سفارش‌ها در بازه
+          </Typography>
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
+            تعداد سفارش ثبت‌شده در هر روز
           </Typography>
           <OrdersOverTimeChart points={data.orders_over_time} />
         </SectionCard>
+        <SectionCard>
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
+            تعداد سفارش‌ها بر اساس وضعیت
+          </Typography>
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
+            توزیع وضعیت سفارش‌های بازه
+          </Typography>
+          <StatusBarChart counts={counts} />
+        </SectionCard>
       </Box>
 
-      <SectionCard>
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", lg: "7fr 5fr" }, alignItems: "start" }}>
+      <Box>
         <Stack
           direction="row"
           alignItems="center"
           justifyContent="space-between"
-          sx={{ mb: 1.5 }}
+          sx={{ mb: 1.5, minHeight: 36 }}
         >
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
             سفارش‌های اخیر بازه
           </Typography>
           <Button component={RouterLink} to={`/t/${tenantId}/orders`} size="small">
-            همه
+            مشاهدهٔ همه
           </Button>
         </Stack>
         <DataTable
@@ -402,12 +430,13 @@ function DashboardBody({
             </Box>
           )}
         />
-      </SectionCard>
-
+      </Box>
       <Box>
-        <Typography variant="h6" component="h2" sx={{ fontWeight: 600, mb: 1.5 }}>
-          کالاهای زیر آستانه هشدار موجودی (فعلی)
-        </Typography>
+        <Stack direction="row" alignItems="center" sx={{ mb: 1.5, minHeight: 36 }}>
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>
+            کالاهای زیر آستانه هشدار (فعلی)
+          </Typography>
+        </Stack>
         <DataTable
           columns={lowStockColumns}
           rows={data.low_stock}
@@ -434,6 +463,7 @@ function DashboardBody({
             </Box>
           )}
         />
+      </Box>
       </Box>
     </Stack>
   );

@@ -4,6 +4,8 @@ import MenuIcon from "@mui/icons-material/Menu";
 import NotificationsOutlinedIcon from "@mui/icons-material/NotificationsOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import MenuOpenIcon from "@mui/icons-material/MenuOpen";
+import SwapHorizOutlinedIcon from "@mui/icons-material/SwapHorizOutlined";
+import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
@@ -12,8 +14,11 @@ import GroupOutlinedIcon from "@mui/icons-material/GroupOutlined";
 import ManageSearchOutlinedIcon from "@mui/icons-material/ManageSearchOutlined";
 import {
   AppBar,
+  Avatar,
   Badge,
   Box,
+  Button,
+  Divider,
   Drawer,
   IconButton,
   List,
@@ -38,7 +43,9 @@ import { queryKeys } from "../query/keys";
 import { getTenant } from "../tenant";
 import { prefersReducedMotion } from "../../theme/shape";
 import { useColorMode } from "../../theme";
+import { BrandMark } from "./BrandMark";
 import { PageHeader } from "./PageHeader";
+import { roleLabel } from "./roleLabels";
 
 const DRAWER_WIDTH = 248;
 const DRAWER_WIDTH_COLLAPSED = 72;
@@ -198,7 +205,16 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
           drawerExpanded ? (
             <ListSubheader
               component="div"
-              sx={{ bgcolor: "transparent", lineHeight: 2, fontWeight: 700 }}
+              sx={{
+                bgcolor: "transparent",
+                lineHeight: 2.2,
+                fontWeight: 600,
+                fontSize: "0.72rem",
+                letterSpacing: "0.02em",
+                color: "text.secondary",
+                opacity: 0.8,
+                px: 2.5,
+              }}
             >
               {heading}
             </ListSubheader>
@@ -222,7 +238,19 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
               sx={{
                 justifyContent: drawerExpanded ? "flex-start" : "center",
                 px: drawerExpanded ? 1.5 : 1,
-                minHeight: 44,
+                minHeight: 40,
+                position: "relative",
+                color: active ? "text.primary" : "text.secondary",
+                "&.Mui-selected::before": {
+                  content: '""',
+                  position: "absolute",
+                  insetInlineStart: -8,
+                  top: 8,
+                  bottom: 8,
+                  width: 3,
+                  borderRadius: 3,
+                  bgcolor: "primary.main",
+                },
               }}
             >
               <ListItemIcon
@@ -294,6 +322,31 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
       {renderNavGroup("عملیات", opsNav)}
       {renderNavGroup("سازمان", orgNav)}
       <Box sx={{ flexGrow: 1 }} />
+      {drawerExpanded ? (
+        <Box
+          sx={{
+            mx: 1.5,
+            mt: 2,
+            p: 1.5,
+            borderRadius: 2,
+            border: 1,
+            borderColor: "divider",
+            bgcolor: "var(--sp-nav-active-tint)",
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" component="p" noWrap>
+            سازمان فعال
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700 }} noWrap title={orgName}>
+            {orgName}
+          </Typography>
+          {role ? (
+            <Typography variant="caption" color="text.secondary" component="p">
+              نقش شما: {roleLabel(role)}
+            </Typography>
+          ) : null}
+        </Box>
+      ) : null}
     </Box>
   );
 
@@ -341,20 +394,26 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
             </IconButton>
           ) : null}
 
-          <Typography variant="h6" component="p" sx={{ fontWeight: 700, m: 0, flexShrink: 0 }}>
-            StockPilot
-          </Typography>
+          <Box
+            component={RouterLink}
+            to={`/t/${tenantId}/dashboard`}
+            aria-label="StockPilot — داشبورد"
+            sx={{ display: "inline-flex", textDecoration: "none", color: "inherit", borderRadius: 1 }}
+          >
+            <BrandMark size={28} />
+          </Box>
+
+          <Divider orientation="vertical" flexItem sx={{ mx: 1.5, my: 1.5, display: { xs: "none", sm: "block" } }} />
 
           <Typography
             variant="body2"
-            color="text.secondary"
             sx={{
-              mx: 1,
               display: { xs: "none", sm: "block" },
+              fontWeight: 600,
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              maxWidth: 200,
+              maxWidth: 220,
             }}
           >
             {orgName}
@@ -388,20 +447,22 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
             {mode === "light" ? <DarkModeOutlinedIcon /> : <LightModeOutlinedIcon />}
           </IconButton>
 
-          <IconButton
+          <Button
             component={RouterLink}
             to="/orgs"
             aria-label="تغییر سازمان"
             color="inherit"
+            variant="outlined"
+            size="small"
+            startIcon={<SwapHorizOutlinedIcon />}
             sx={{
-              borderRadius: 2,
-              px: 1,
-              typography: "body2",
-              fontWeight: 600,
+              borderColor: "divider",
+              display: { xs: "none", sm: "inline-flex" },
+              mx: 0.5,
             }}
           >
             تغییر سازمان
-          </IconButton>
+          </Button>
 
           <IconButton
             onClick={(e) => setUserAnchor(e.currentTarget)}
@@ -409,8 +470,26 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
             aria-haspopup="true"
             aria-expanded={Boolean(userAnchor)}
             color="inherit"
+            sx={{ borderRadius: 2, gap: 1, px: 1 }}
           >
-            <Typography variant="body2" sx={{ fontWeight: 600, maxWidth: 120 }} noWrap>
+            <Avatar
+              sx={{
+                width: 30,
+                height: 30,
+                fontSize: 14,
+                fontWeight: 700,
+                background: "var(--sp-brand-gradient)",
+                color: "#fff",
+              }}
+              aria-hidden
+            >
+              {userLabel.trim().charAt(0).toUpperCase()}
+            </Avatar>
+            <Typography
+              variant="body2"
+              sx={{ fontWeight: 600, maxWidth: 140, display: { xs: "none", md: "block" } }}
+              noWrap
+            >
               {userLabel}
             </Typography>
           </IconButton>
@@ -421,6 +500,10 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
             anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
           >
             <MenuItem disabled>{userLabel}</MenuItem>
+            <MenuItem component={RouterLink} to="/orgs" onClick={() => setUserAnchor(null)}>
+              <SwapHorizOutlinedIcon fontSize="small" sx={{ marginInlineEnd: 1 }} />
+              سازمان دیگر
+            </MenuItem>
             <MenuItem
               disabled={logoutPending}
               onClick={() => {
@@ -428,6 +511,7 @@ export function TenantShell({ title, children, actions, subtitle }: TenantShellP
                 void logout();
               }}
             >
+              <LogoutOutlinedIcon fontSize="small" sx={{ marginInlineEnd: 1 }} />
               خروج
             </MenuItem>
           </Menu>

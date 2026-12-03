@@ -17,9 +17,9 @@ describe("App shell", () => {
       </AppThemeProvider>,
     );
 
-    expect(screen.getByRole("heading", { name: "StockPilot" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "StockPilot — صفحه اصلی" })).toBeInTheDocument();
     expect(
-      screen.getByText("سامانه مدیریت سفارش و موجودی برای شرکت‌های پخش"),
+      screen.getByRole("heading", { level: 1, name: /موجودی همیشه درست است/ }),
     ).toBeInTheDocument();
   });
 });

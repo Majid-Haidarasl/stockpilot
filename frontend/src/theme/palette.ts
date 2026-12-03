@@ -1,9 +1,9 @@
 /** Color presets and semantic tokens. Swap primary via ACTIVE_PRIMARY_PRESET only. */
 
-export type PrimaryPresetId = "teal" | "navy" | "blue";
+export type PrimaryPresetId = "teal" | "navy" | "blue" | "indigo";
 
 /** Active brand preset — change this one constant to swap the whole primary palette. */
-export const ACTIVE_PRIMARY_PRESET: PrimaryPresetId = "navy";
+export const ACTIVE_PRIMARY_PRESET: PrimaryPresetId = "indigo";
 
 export type PrimaryPreset = {
   id: PrimaryPresetId;
@@ -18,6 +18,16 @@ export type PrimaryPreset = {
 };
 
 export const PRIMARY_PRESETS: Record<PrimaryPresetId, PrimaryPreset> = {
+  /** Phase C default: Linear/Stripe-style indigo brand (6.3:1 on white), cyan accent. */
+  indigo: {
+    id: "indigo",
+    lightPrimary: "#4F46E5",
+    lightPrimaryContrast: "#FFFFFF",
+    darkPrimary: "#A5B4FC",
+    darkPrimaryContrast: "#1E1B4B",
+    accent: "#0E7490",
+    accentContrast: "#FFFFFF",
+  },
   teal: {
     id: "teal",
     lightPrimary: "#0F766E",
@@ -130,24 +140,24 @@ export function orderStatusTone(
  */
 export const SURFACES = {
   light: {
-    default: "#F8FAFC",
+    default: "#F6F7FB",
     paper: "#FFFFFF",
-    textPrimary: "#020617",
+    textPrimary: "#0F172A",
     textSecondary: "#475569",
-    divider: "#E2E8F0",
+    divider: "#E4E7EF",
     /** Slightly distinct chrome (sidebar / app bar). */
     chrome: "#FFFFFF",
     borderSubtle: "rgba(15, 23, 42, 0.08)",
-    navActiveTint: "rgba(15, 23, 42, 0.06)",
+    navActiveTint: "rgba(79, 70, 229, 0.08)",
   },
   dark: {
-    default: "#0B1220",
-    paper: "#1E293B",
+    default: "#0B1020",
+    paper: "#141B2D",
     textPrimary: "#E2E8F0",
-    textSecondary: "#94A3B8",
-    divider: "rgba(148, 163, 184, 0.15)",
-    chrome: "#111827",
-    borderSubtle: "rgba(148, 163, 184, 0.15)",
-    navActiveTint: "rgba(56, 189, 248, 0.12)",
+    textSecondary: "#9AA6BD",
+    divider: "rgba(148, 163, 184, 0.16)",
+    chrome: "#0F1528",
+    borderSubtle: "rgba(148, 163, 184, 0.14)",
+    navActiveTint: "rgba(165, 180, 252, 0.14)",
   },
 } as const;

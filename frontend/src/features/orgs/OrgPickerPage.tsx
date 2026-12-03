@@ -16,6 +16,7 @@ import { useClearTenantCacheOnOrgSwitch } from "../../shared/query/useClearTenan
 import { setTenant } from "../../shared/tenant";
 import { transition } from "../../theme/shape";
 import {
+  BrandMark,
   EmptyState,
   ErrorState,
   ForbiddenState,
@@ -93,6 +94,9 @@ export function OrgPickerPage() {
       <Container maxWidth="sm">
         <Stack spacing={3} alignItems="stretch">
           <Box textAlign="center">
+            <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
+              <BrandMark size={36} />
+            </Box>
             <Typography component="h1" variant="h4" sx={{ fontWeight: 800, mb: 0.75 }}>
               سلام، {displayName}
             </Typography>

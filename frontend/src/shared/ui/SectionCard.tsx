@@ -11,7 +11,7 @@ export function SectionCard({ children, component = "section" }: SectionCardProp
     <Paper
       component={component}
       variant="outlined"
-      sx={{ p: { xs: 1.5, sm: 2 }, bgcolor: "background.paper" }}
+      sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: "background.paper", borderRadius: 3 }}
     >
       {children}
     </Paper>
